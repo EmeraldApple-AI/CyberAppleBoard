@@ -1,0 +1,22 @@
+# Rust build outputs
+/target/
+/build/
+
+# Generated release artifacts and installer payloads
+/dist/
+/installer/payload/
+
+# Local workspaces and secrets
+/*.cboard
+/.env
+*.log
+
+# Python caches
+__pycache__/
+*.pyc
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

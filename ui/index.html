@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>CyberApple Board</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/ui/styles.css">
+</head>
+<body>
+<div id="app" data-mode="canvas">
+  <header id="topbar">
+    <div class="brand" title="CyberApple Board — local-first whiteboard">
+      <span class="brandMark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="caBrandGrad" gradientUnits="userSpaceOnUse" x1="6" y1="7" x2="27" y2="29">
+              <stop offset="0" stop-color="#28e7ff"/>
+              <stop offset=".5" stop-color="#a78bfa"/>
+              <stop offset="1" stop-color="#ff3d9a"/>
+            </linearGradient>
+          </defs>
+          <rect width="32" height="32" rx="7" fill="#07101d"/>
+          <ellipse cx="10.9" cy="13.1" rx="5.45" ry="5.25" fill="url(#caBrandGrad)"/>
+          <ellipse cx="21" cy="13" rx="5.4" ry="5.3" fill="url(#caBrandGrad)"/>
+          <ellipse cx="16" cy="19.3" rx="10.2" ry="9" fill="url(#caBrandGrad)"/>
+          <circle cx="27.8" cy="14.3" r="4.15" fill="#07101d"/>
+          <path d="M16.2 10.3C16.5 7.5 17.4 5.4 19.4 4.1" fill="none" stroke="#ffd06a" stroke-width="1.4" stroke-linecap="round"/>
+          <path fill="#b9ff62" d="M17.7 6.5C19.9 4.3 23.2 3.1 26.1 3.7 25.4 6.7 22.2 8.7 17.9 7.8Z"/>
+        </svg>
+      </span>
+      <div class="brandTxt">
+        <span class="brandName">CYBERAPPLE</span>
+        <span class="brandSub">BOARD.SYS // LOCAL</span>
+      </div>
+    </div>
+
+    <div class="fileOps" aria-label="File operations">
+      <button class="tbBtn" data-act="new" title="New board tab (Ctrl+N / Ctrl+T)"><span data-ic="new"></span><span class="tbLabel">NEW</span></button>
+      <button class="tbBtn" data-act="open" title="Open .cboard archive (Ctrl+O)"><span data-ic="open"></span><span class="tbLabel">OPEN</span></button>
+      <button class="tbBtn" data-act="save" title="Save embedded archive (Ctrl+S)"><span data-ic="save"></span><span class="tbLabel">SAVE</span></button>
+      <button class="tbBtn" data-act="saveAs" title="Save as new .cboard archive (Ctrl+Shift+S)"><span data-ic="saveAs"></span><span class="tbLabel">SAVE AS</span></button>
+      <span class="saveDot" id="saveDot" title="All changes saved"></span>
+    </div>
+
+    <div class="titleWrap">
+      <span class="titleSlash">/</span>
+      <input id="boardTitleInput" class="titleInput" maxlength="100" spellcheck="false" autocomplete="off" aria-label="Board title">
+      <span class="titleCaret" aria-hidden="true"></span>
+    </div>
+
+    <div class="modeSwitch" role="tablist" aria-label="Workspace mode">
+      <button class="modeTab" data-mode="canvas" role="tab" title="Infinite whiteboard (Ctrl+1)">
+        <span data-ic="board"></span><span>CANVAS</span>
+      </button>
+      <button class="modeTab" data-mode="workflow" role="tab" title="Jira-style workflow board (Ctrl+2)">
+        <span data-ic="flow"></span><span>WORKFLOW</span>
+      </button>
+    </div>
+
+    <div class="histOps" aria-label="History">
+      <button class="tbBtn" data-act="undo" title="Undo (Ctrl+Z)"><span data-ic="undo"></span><span class="tbLabel">UNDO</span></button>
+      <button class="tbBtn" data-act="redo" title="Redo (Ctrl+Y / Ctrl+Shift+Z)"><span data-ic="redo"></span><span class="tbLabel">REDO</span></button>
+    </div>
+
+    <div class="zoomOps" aria-label="Zoom">
+      <button class="tbIconBtn" data-act="zoomOut" title="Zoom out (-)" data-ic="zoomOut"></button>
+      <button class="zoomRead" id="zoomRead" data-act="zoomReset" title="Reset zoom to 100% (0)">100%</button>
+      <button class="tbIconBtn" data-act="zoomIn" title="Zoom in (+)" data-ic="zoomIn"></button>
+      <button class="tbIconBtn" data-act="fitAll" title="Fit all content (F)" data-ic="fit"></button>
+    </div>
+
+    <button class="mcpPill" id="mcpPill" data-act="mcp" title="Local MCP automation endpoint">
+      <span class="mcpDot" id="mcpDot"></span>
+      <span class="mcpTxt">MCP</span><span class="mcpState" id="mcpState">SYNC</span>
+    </button>
+    <button class="tbIconBtn inspToggle" data-act="toggleInspector" title="Collapse / expand inspector" data-ic="collapse"></button>
+  </header>
+
+  <nav id="boardTabs" aria-label="Open board tabs">
+    <div id="tabList" class="tabList" role="tablist" aria-label="Open boards"></div>
+    <button id="tabAdd" class="tabAdd" data-act="new" title="New board tab (Ctrl+N)" aria-label="New board tab">+</button>
+  </nav>
+
+  <nav id="rail" aria-label="Global navigation">
+    <div class="railTop">
+      <button class="railBtn" data-mode="canvas" title="Canvas mode" data-ic="board"></button>
+      <button class="railBtn" data-mode="workflow" title="Workflow mode" data-ic="flow"></button>
+    </div>
+    <div class="railSep"></div>
+    <div class="railMid">
+      <button class="railBtn" data-act="mcp" title="MCP automation interface" data-ic="mcp"></button>
+      <button class="railBtn" data-act="help" title="Shortcuts & controls" data-ic="help"></button>
+    </div>
+    <div class="railSpacer"></div>
+    <div class="railBottom">
+      <button class="railBtn" data-act="fitAll" title="Fit board to viewport" data-ic="fit"></button>
+    </div>
+  </nav>
+
+  <div id="mainArea">
+    <div id="viewport">
+      <canvas id="boardCanvas" aria-label="Infinite cyberpunk whiteboard"></canvas>
+      <div class="vpCorners" aria-hidden="true"></div>
+      <div id="dropHint" class="dropHint">DROP TO EMBED IMAGE <span>PNG / JPG / WEBP / GIF / BMP</span></div>
+    </div>
+
+    <aside id="palette" aria-label="Canvas tools">
+      <div class="palGroup">
+        <button class="palBtn" data-tool="select" title="Select / move — V"><span data-ic="select"></span></button>
+        <button class="palBtn" data-tool="pan" title="Pan canvas — H (or hold Space)"><span data-ic="pan"></span></button>
+      </div>
+      <div class="palSep"></div>
+      <div class="palGroup">
+        <button class="palBtn" data-tool="sticky" title="Sticky note — S"><span data-ic="sticky"></span></button>
+        <button class="palBtn" data-tool="text" title="Text block — T"><span data-ic="text"></span></button>
+        <button class="palBtn" data-tool="title" title="Section title — R"><span data-ic="title"></span></button>
+        <button class="palBtn" data-tool="shape" title="Flowchart node / shape — O"><span data-ic="shape"></span></button>
+        <button class="palBtn" data-tool="link" title="Link card — L"><span data-ic="link"></span></button>
+        <button class="palBtn" data-tool="image" title="Embed image / screenshot — I"><span data-ic="image"></span></button>
+      </div>
+      <div class="palSep"></div>
+      <div class="palGroup">
+        <button class="palBtn" data-tool="connect" title="Connect two nodes — C"><span data-ic="connect"></span></button>
+        <button class="palBtn" data-tool="arrow" title="Draw free arrow — A"><span data-ic="arrow"></span></button>
+      </div>
+    </aside>
+
+    <div id="selectionBar" class="selectionBar hidden" aria-label="Selection actions"></div>
+
+    <div id="minimapWrap">
+      <div class="mmTitle"><span>MINIMAP</span><span id="mmZoom">100%</span></div>
+      <canvas id="minimap"></canvas>
+    </div>
+
+    <div id="modeHint"></div>
+    <textarea id="inlineEditor" class="inlineEditor hidden" spellcheck="false" aria-label="Edit item text"></textarea>
+
+    <section id="workflowView" aria-label="Workflow board">
+      <div class="wfHead">
+        <div class="wfHeadTitle">
+          <span class="wfGlyph" data-ic="flow"></span>
+          <div>
+            <b>WORKFLOW BOARD</b>
+            <small id="wfSub">// project pipeline</small>
+          </div>
+        </div>
+        <div class="wfStats" id="wfStats"></div>
+        <label class="wfSearch" title="Filter cards">
+          <span data-ic="search"></span>
+          <input id="wfSearch" placeholder="FILTER KEY / TITLE / LABEL / OWNER" spellcheck="false" autocomplete="off">
+        </label>
+        <button class="miniBtn" data-act="addColumn" title="Add workflow column"><span data-ic="plus"></span>COLUMN</button>
+        <button class="miniBtn primary" data-act="newIssue" title="Create issue"><span data-ic="plus"></span>NEW ISSUE</button>
+      </div>
+      <div class="wfBoard" id="wfBoard"></div>
+    </section>
+  </div>
+
+  <aside id="inspector" aria-label="Inspector"></aside>
+
+  <footer id="statusbar">
+    <div class="statusCell statusHintCell"><span class="statusDot" id="statusDot"></span><span id="statusHint">READY</span></div>
+    <div class="statusCell statusFileCell" id="statusFile" title="Current archive path"></div>
+    <div class="statusCell statusRight">
+      <span id="statusCounts">0 ITEMS</span>
+      <span class="statusSep">//</span>
+      <span id="statusRev">REV --</span>
+      <span class="statusSep">//</span>
+      <span id="statusLat">-- ms</span>
+      <span class="statusSep">//</span>
+      <span id="statusSave">UNSAVED</span>
+    </div>
+  </footer>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+<div id="modalRoot"></div>
+<input type="file" id="imageFileInput" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" multiple hidden>
+
+<script type="module" src="/ui/js/app.js"></script>
+</body>
+</html>
