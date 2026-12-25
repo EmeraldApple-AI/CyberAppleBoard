@@ -10,7 +10,7 @@ import {
 import { initRender, resizeCanvas, renderBoard, worldFromScreen, screenFromWorld } from './render.js';
 import {
   setBoardTitle, commitItemText, resyncState, upsertPatches, handleImageInputFiles, uploadFilesToBoard,
-  createBasicItem, persistCameraSoon,
+  createBasicItem, persistCameraSoon, pasteBoardClipboard,
 } from './actions.js';
 import {
   attachCanvasInteractions, attachGlobalKeys, zoomByFactor, zoomReset, fitAll, toolHint, setCanvasTool,
@@ -721,10 +721,10 @@ function wireStaticUi() {
     });
   }
 
-  // Paste: OS clipboard screenshots or text -> canvas. The native `paste`
-  // event carries the OS clipboard in `ev.clipboardData` — no async read, no
-  // permission prompt. The board clipboard is only pasted from the Ctrl+V
-  // keydown handler when the OS clipboard has nothing to offer.
+  // Paste: the native `paste` event carries the OS clipboard in
+  // `ev.clipboardData` — no async read, no permission prompt, no separate
+  // board clipboard. Images, text, and CyberApple Board payloads all come
+  // from the one OS clipboard.
   window.addEventListener('paste', async (ev) => {
     if (S.modalOpen || S.mode !== 'canvas' || !S.board) return;
     const t = document.activeElement;
@@ -745,6 +745,17 @@ function wireStaticUi() {
     }
     const txt = (cd.getData('text/plain') || '').slice(0, 100000);
     if (txt && txt.trim()) {
+      // CyberApple Board payload from a Ctrl+C copy — paste it as items.
+      if (txt.startsWith('{"app":"CyberAppleBoard"')) {
+        try {
+          const payload = JSON.parse(txt);
+          if (payload && payload.app === 'CyberAppleBoard' && Array.isArray(payload.items) && payload.items.length) {
+            ev.preventDefault();
+            await pasteBoardClipboard(null, payload.items);
+            return;
+          }
+        } catch { /* not a board payload — fall through to plain text */ }
+      }
       ev.preventDefault();
       const p = S.pointerWorld || { x: 0, y: 0 };
       const item = await createBasicItem('text', p.x, p.y, { text: txt });
@@ -754,7 +765,6 @@ function wireStaticUi() {
       }
       return;
     }
-    // Empty OS clipboard: fall through to the board clipboard (Ctrl+V keydown).
   });
 
   // File drag & drop onto canvas -> embed images

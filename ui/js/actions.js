@@ -1,6 +1,7 @@
 // Operation builders + high-level board editing commands shared by keyboard, selection bar and inspector.
 import { fetchState, sendOps, uploadAsset } from './api.js';
 import { S, itemById, assetMeta, ensureAssetImage, applyOpsResponse, applyAssetResponse, applyStateSnapshot, hooks, renderNow, markInspector } from './state.js';
+import { writeBoardClipboard } from './ui.js';
 import {
   newId, clamp, round2, itemBounds, unionBounds, selectedBaseItems, isArrow, isFreeArrow, isConnected,
   arrowPoints, parseList,
@@ -501,8 +502,8 @@ export function copySelection() {
   const arrows = S.board.items.filter((i) => isArrow(i) && S.selection.has(i.id));
   const payload = base.concat(arrows).map((i) => cloneItem(i));
   if (!payload.length) return;
-  S.clipboard = payload;
-  hooks.toast?.('ok', 'COPIED', `${payload.length} item${payload.length === 1 ? '' : 's'} to board clipboard`);
+  writeBoardClipboard(payload);
+  hooks.toast?.('ok', 'COPIED', `${payload.length} item${payload.length === 1 ? '' : 's'} to OS clipboard`);
 }
 
 /**
@@ -512,9 +513,9 @@ export function copySelection() {
  * Without this, pasting an image into a different tab/board (or after the
  * source item was deleted) failed with "unknown asset".
  */
-async function ensureClipboardAssets() {
-  if (!S.board || !S.clipboard) return;
-  const need = [...new Set(S.clipboard.filter((i) => i.kind === 'image' && i.asset).map((i) => i.asset))];
+async function ensureClipboardAssets(srcItems) {
+  if (!S.board || !srcItems) return;
+  const need = [...new Set(srcItems.filter((i) => i.kind === 'image' && i.asset).map((i) => i.asset))];
   if (!need.length) return;
   const missing = need.filter((id) => !S.board.assets.some((a) => a.id === id));
   if (!missing.length) return;
@@ -532,10 +533,10 @@ async function ensureClipboardAssets() {
   }
 }
 
-export async function pasteBoardClipboard(point) {
-  if (!S.clipboard || !S.clipboard.length) return;
-  await ensureClipboardAssets();
-  const src = S.clipboard;
+export async function pasteBoardClipboard(point, srcItems) {
+  const src = srcItems;
+  if (!src || !src.length) return;
+  await ensureClipboardAssets(src);
   const bounds = unionBounds(src.filter((i) => !isArrow(i))) || { x: 0, y: 0, cx: 0, cy: 0 };
   const anchor = point || { ...S.pointerWorld };
   const dx = Math.round(anchor.x - bounds.x), dy = Math.round(anchor.y - bounds.y);

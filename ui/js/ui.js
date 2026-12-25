@@ -131,3 +131,29 @@ export async function copyText(text, okTitle = 'COPIED') {
     } catch { toast('err', 'COPY FAILED', 'clipboard unavailable'); }
   }
 }
+
+/**
+ * Write a CyberApple Board payload to the OS clipboard as plain text.
+ * The native `paste` event in app.js reads it back — one clipboard,
+ * no separate board clipboard.
+ */
+export function writeBoardClipboard(items) {
+  const payload = JSON.stringify({ app: 'CyberAppleBoard', items });
+  try {
+    navigator.clipboard.writeText(payload).catch(() => {
+      // Fallback for non-secure contexts: write via a hidden textarea.
+      const ta = document.createElement('textarea');
+      ta.value = payload; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch { /* ignore */ }
+      ta.remove();
+    });
+  } catch {
+    // Fallback for non-secure contexts: write via a hidden textarea.
+    const ta = document.createElement('textarea');
+    ta.value = payload; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch { /* ignore */ }
+    ta.remove();
+  }
+}
