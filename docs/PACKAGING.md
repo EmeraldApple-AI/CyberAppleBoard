@@ -32,10 +32,10 @@ The portable zip includes the docs, LICENSE and screenshot; the installer instal
 ### CLI summary
 
 ```text
-CyberAppleBoard-Setup-0.1.0-win64.exe                 # interactive install (dialog on finish/error)
-CyberAppleBoard-Setup-0.1.0-win64.exe /S               # silent install
-CyberAppleBoard-Setup-0.1.0-win64.exe /D=C:\Somewhere  # custom folder
-CyberAppleBoard-Setup-0.1.0-win64.exe /uninstall [/S]  # remove using same /D when custom
+CyberAppleBoard-Setup-0.1.1-win64.exe                 # interactive install (dialog on finish/error)
+CyberAppleBoard-Setup-0.1.1-win64.exe /S               # silent install
+CyberAppleBoard-Setup-0.1.1-win64.exe /D=C:\Somewhere  # custom folder
+CyberAppleBoard-Setup-0.1.1-win64.exe /uninstall [/S]  # remove using same /D when custom
 ```
 
 ### How it is verified

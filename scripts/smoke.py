@@ -175,7 +175,7 @@ def main() -> None:
                 except Exception:
                     time.sleep(0.12)
             assert info, "server did not become ready"
-            assert info["app"] == "CyberAppleBoard" and info["version"] == "0.1.0"
+            assert info["app"] == "CyberAppleBoard" and info["version"] == "0.1.1"
             assert info["port"] == port and info["mcp_url"] == f"http://127.0.0.1:{port}/mcp"
             assert info["data_dir"].replace("\\", "/").rstrip("/").endswith("workspace")
 
@@ -318,7 +318,7 @@ def main() -> None:
 
             summary = mc.tool("board_summary")
             assert summary["items"] == 12 and summary["assets"] == 1 and summary["issues"] == 2
-            assert summary["dirty"] is False and summary["server_version"] == "0.1.0"
+            assert summary["dirty"] is False and summary["server_version"] == "0.1.1"
 
             created = mc.tool("board_add_items", {"label": "smoke mcp items", "items": [
                 {"kind": "sticky", "x": 1200, "y": 640, "w": 280, "h": 170, "color": "pink", "text": "MCP SMOKE NOTE"},

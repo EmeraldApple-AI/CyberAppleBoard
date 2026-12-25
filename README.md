@@ -6,7 +6,7 @@ The engine is one compact Rust binary: an embedded WebView2 desktop window, a lo
 
 ![CyberApple Board desktop window](docs/cyberapple-board.png)
 
-<sub>CyberApple Board 0.1.0 on Windows: the infinite canvas, live inspector and local MCP endpoint.</sub>
+<sub>CyberApple Board 0.1.1 on Windows: the infinite canvas, live inspector and local MCP endpoint.</sub>
 
 ---
 
@@ -16,8 +16,8 @@ Release binaries are generated locally and excluded from Git. Build and package 
 
 | Build | How to run |
 |---|---|
-| **Installer** | Run `python scripts/package.py`, then run `dist/CyberAppleBoard-Setup-0.1.0-win64.exe`. Per-user install into `%LOCALAPPDATA%\Programs\CyberAppleBoard`; no admin prompt. Creates Start Menu + Desktop shortcuts and an Apps & Features uninstall entry. |
-| **Portable** | Run `python scripts/package.py`, extract `dist/CyberAppleBoard-0.1.0-portable-win64.zip` anywhere and run `CyberAppleBoard.exe`. Nothing is installed; boards default to `%USERPROFILE%\Documents\CyberAppleBoard`. |
+| **Installer** | Run `python scripts/package.py`, then run `dist/CyberAppleBoard-Setup-0.1.1-win64.exe`. Per-user install into `%LOCALAPPDATA%\Programs\CyberAppleBoard`; no admin prompt. Creates Start Menu + Desktop shortcuts and an Apps & Features uninstall entry. |
+| **Portable** | Run `python scripts/package.py`, extract `dist/CyberAppleBoard-0.1.1-portable-win64.zip` anywhere and run `CyberAppleBoard.exe`. Nothing is installed; boards default to `%USERPROFILE%\Documents\CyberAppleBoard`. |
 | **Source checkout** | `cargo build --release` → `target/release/cyberapple-board.exe`. Or headless for automation: `cyberapple-board.exe --server --port 47821 --data-dir <dir>`. |
 
 Windows 10/11 ships the WebView2 Runtime; if a GUI launch reports it missing, install the Microsoft Edge WebView2 Evergreen Runtime once. Headless `--server` mode does not need WebView2.
