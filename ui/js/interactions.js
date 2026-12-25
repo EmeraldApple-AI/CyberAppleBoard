@@ -675,21 +675,15 @@ export function attachGlobalKeys() {
       if (lk === '2') { ev.preventDefault(); hooks.command?.('modeWorkflow'); return; }
       if (lk === 'c') { copySelection(); return; }
       if (lk === 'v') {
-        // The native paste event fires after keydown and handles OS images
-        // and text. Paste the board clipboard only when the OS clipboard
-        // has nothing to offer — i.e. when the paste event did not run
-        // (no ClipboardEvent data, or the Clipboard API is unavailable).
+        // The native `paste` event fires after keydown and carries the OS
+        // clipboard in `ev.clipboardData` — no async read, no permission
+        // prompt. Let it handle images/text; only fall back to the board
+        // clipboard when the OS clipboard has nothing to offer.
         if (!S.clipboard) return;
-        // If the OS clipboard has text, the paste event will handle it.
-        // Otherwise fall back to the board clipboard.
-        if (navigator.clipboard?.readText) {
-          navigator.clipboard.readText().then((txt) => {
-            if (!txt) { ev.preventDefault(); pasteBoardClipboard(); }
-          }).catch(() => { ev.preventDefault(); pasteBoardClipboard(); });
-        } else {
-          ev.preventDefault();
-          pasteBoardClipboard();
-        }
+        // If the OS clipboard has nothing, the paste handler already ran
+        // (see app.js); paste the board clipboard directly.
+        ev.preventDefault();
+        pasteBoardClipboard();
         return;
       }
       return;

@@ -721,10 +721,10 @@ function wireStaticUi() {
     });
   }
 
-  // Paste: OS clipboard screenshots or text -> canvas. The paste event
-  // always wins over the board clipboard; the board clipboard is only
-  // pasted from a separate Ctrl+V keydown handler when the OS clipboard
-  // has nothing to offer.
+  // Paste: OS clipboard screenshots or text -> canvas. The native `paste`
+  // event carries the OS clipboard in `ev.clipboardData` — no async read, no
+  // permission prompt. The board clipboard is only pasted from the Ctrl+V
+  // keydown handler when the OS clipboard has nothing to offer.
   window.addEventListener('paste', async (ev) => {
     if (S.modalOpen || S.mode !== 'canvas' || !S.board) return;
     const t = document.activeElement;
