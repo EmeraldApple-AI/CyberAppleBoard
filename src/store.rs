@@ -902,6 +902,18 @@ fn validate_item_fields(it: &Item) -> Result<(), String> {
             return Err(format!("item {} crop must have x>=0, y>=0, w>=1, h>=1", it.id));
         }
     }
+    if !it.caption.is_empty() && it.caption.chars().count() > 256 {
+        return Err(format!("item {} caption exceeds safety limit", it.id));
+    }
+    if !["", "none", "classic", "polaroid", "tape", "corner"].contains(&it.frame.as_str()) {
+        return Err(format!("item {} frame must be none, classic, polaroid, tape or corner", it.id));
+    }
+    if !it.frame.is_empty() && it.kind != "image" {
+        return Err(format!("item {} frame is only valid on image items", it.id));
+    }
+    if !it.caption.is_empty() && it.kind != "image" {
+        return Err(format!("item {} caption is only valid on image items", it.id));
+    }
     if !ROUTES.contains(&it.route.as_str()) {
         return Err(format!("item {} route must be auto, elbow or straight", it.id));
     }

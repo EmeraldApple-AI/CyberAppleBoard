@@ -417,17 +417,63 @@ function drawImage(ctx, it, now) {
   } else {
     drawImagePlaceholder(ctx, b, it, now);
   }
-  // accent border + corner brackets
-  ctx.strokeStyle = rgb(col, 0.72); ctx.lineWidth = 1.45;
-  cutPath(ctx, b.x, b.y, b.w, b.h, Math.min(13, b.w * 0.065, b.h * 0.065)); ctx.stroke();
-  ctx.strokeStyle = rgb(col, 0.95); ctx.lineWidth = 1.3;
-  const k = 8;
-  ctx.beginPath();
-  ctx.moveTo(b.x - 3, b.y + k); ctx.lineTo(b.x - 3, b.y - 1); ctx.lineTo(b.x + k - 1, b.y - 1);
-  ctx.moveTo(b.x + b.w - k + 1, b.y - 1); ctx.lineTo(b.x + b.w + 3, b.y - 1); ctx.lineTo(b.x + b.w + 3, b.y + k);
-  ctx.moveTo(b.x - 3, b.y + b.h - k); ctx.lineTo(b.x - 3, b.y + b.h + 1); ctx.lineTo(b.x + k - 1, b.y + b.h + 1);
-  ctx.moveTo(b.x + b.w - k + 1, b.y + b.h + 1); ctx.lineTo(b.x + b.w + 3, b.y + b.h + 1); ctx.lineTo(b.x + b.w + 3, b.y + b.h - k);
-  ctx.stroke();
+  // accent border + corner brackets (classic frame is the default)
+  const frame = it.frame || 'classic';
+  if (frame === 'classic') {
+    ctx.strokeStyle = rgb(col, 0.72); ctx.lineWidth = 1.45;
+    cutPath(ctx, b.x, b.y, b.w, b.h, Math.min(13, b.w * 0.065, b.h * 0.065)); ctx.stroke();
+    ctx.strokeStyle = rgb(col, 0.95); ctx.lineWidth = 1.3;
+    const k = 8;
+    ctx.beginPath();
+    ctx.moveTo(b.x - 3, b.y + k); ctx.lineTo(b.x - 3, b.y - 1); ctx.lineTo(b.x + k - 1, b.y - 1);
+    ctx.moveTo(b.x + b.w - k + 1, b.y - 1); ctx.lineTo(b.x + b.w + 3, b.y - 1); ctx.lineTo(b.x + b.w + 3, b.y + k);
+    ctx.moveTo(b.x - 3, b.y + b.h - k); ctx.lineTo(b.x - 3, b.y + b.h + 1); ctx.lineTo(b.x + k - 1, b.y + b.h + 1);
+    ctx.moveTo(b.x + b.w - k + 1, b.y + b.h + 1); ctx.lineTo(b.x + b.w + 3, b.y + b.h + 1); ctx.lineTo(b.x + b.w + 3, b.y + b.h - k);
+    ctx.stroke();
+  } else if (frame === 'polaroid') {
+    // white card border + caption bar at the bottom
+    ctx.save();
+    ctx.fillStyle = '#f4f1ea';
+    cutPath(ctx, b.x - 6, b.y - 6, b.w + 12, b.h + 12, 4);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(12,16,24,0.25)'; ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+    if (it.caption) {
+      ctx.save();
+      ctx.font = '12px "Cascadia Mono", Consolas, monospace';
+      ctx.fillStyle = 'rgba(12,16,24,0.85)';
+      ctx.textAlign = 'center';
+      ctx.fillText(it.caption.slice(0, 64), b.x + b.w / 2, b.y + b.h + 12);
+      ctx.restore();
+    }
+  } else if (frame === 'tape') {
+    // accent tape bars top + bottom; caption drawn under the frame
+    ctx.save();
+    ctx.fillStyle = rgb(col, 0.85);
+    ctx.fillRect(b.x, b.y - 2, b.w, 4);
+    ctx.fillRect(b.x, b.y + b.h - 2, b.w, 4);
+    ctx.restore();
+    if (it.caption) {
+      ctx.save();
+      ctx.font = '12px "Cascadia Mono", Consolas, monospace';
+      ctx.fillStyle = rgb(col, 0.95);
+      ctx.textAlign = 'center';
+      ctx.fillText(it.caption.slice(0, 64), b.x + b.w / 2, b.y + b.h + 22);
+      ctx.restore();
+    }
+  } else if (frame === 'corner') {
+    // accent corner ticks only
+    ctx.strokeStyle = rgb(col, 0.95); ctx.lineWidth = 2;
+    const k = Math.max(8, Math.min(28, b.w * 0.12, b.h * 0.12));
+    ctx.beginPath();
+    ctx.moveTo(b.x, b.y + k); ctx.lineTo(b.x, b.y); ctx.lineTo(b.x + k, b.y);
+    ctx.moveTo(b.x + b.w - k, b.y); ctx.lineTo(b.x + b.w, b.y); ctx.lineTo(b.x + b.w, b.y + k);
+    ctx.moveTo(b.x + b.w, b.y + b.h - k); ctx.lineTo(b.x + b.w, b.y + b.h); ctx.lineTo(b.x + b.w - k, b.y + b.h);
+    ctx.moveTo(b.x + k, b.y + b.h); ctx.lineTo(b.x, b.y + b.h); ctx.lineTo(b.x, b.y + b.h - k);
+    ctx.stroke();
+  }
+  // 'none' draws no frame chrome
   // badge (top-left inside frame) — toggled by Board settings, default on for legacy archives
   const meta = assetMeta(it.asset);
   if (S.board?.view?.settings?.show_image_labels !== false && b.w > 130 && b.h > 72) {

@@ -161,6 +161,14 @@ function itemPanel(it, baseSel) {
       <div class="stack6" style="margin-top:9px">
         ${labelRow('FIT MODE')}
         ${segItem('fit', it.fit, [{ value: 'contain', label: 'CONTAIN' }, { value: 'cover', label: 'COVER' }])}
+        ${labelRow('FRAME DESIGN')}
+        ${segItem('frame', it.frame || 'classic', [
+          { value: 'classic', label: 'CLASSIC' }, { value: 'none', label: 'NONE' },
+          { value: 'polaroid', label: 'POLAROID' }, { value: 'tape', label: 'TAPE' },
+          { value: 'corner', label: 'CORNER' },
+        ])}
+        ${labelRow('IMAGE CAPTION')}
+        ${textInput('caption', it.caption, 'Caption (polaroid / tape frames)', { max: 256, label: 'image caption' })}
         <div class="actionGrid"><button class="btn" data-action="cropImage">CROP…</button><button class="btn" data-action="resetCrop" ${it.crop ? '' : 'disabled'}>RESET CROP</button></div>
         ${it.crop ? `<p class="formNote" style="margin-top:6px">CROPPED WINDOW: ${escapeHtml(it.crop)} (native px)</p>` : `<p class="formNote" style="margin-top:6px">FULL IMAGE — crop to a window in native pixels.</p>`}
         <div class="actionGrid"><button class="btn" data-action="replaceImage">REPLACE ASSET</button><button class="btn" data-action="copyAsset" title="Copy full SHA-256 asset id">COPY SHA</button></div>
@@ -416,9 +424,12 @@ async function commitItemField(field, rawEl, value) {
   } else if (field === 'tags') {
     patch.tags = parseList(value);
     label = 'edit tags';
-  } else if (field === 'color' || field === 'style' || field === 'shape' || field === 'fit' || field === 'route' || field === 'from_side' || field === 'to_side') {
+  } else if (field === 'color' || field === 'style' || field === 'shape' || field === 'fit' || field === 'route' || field === 'from_side' || field === 'to_side' || field === 'frame') {
     patch[field] = String(value || '').toLowerCase();
     label = `edit ${field}`;
+  } else if (field === 'caption') {
+    patch.caption = String(value ?? '').slice(0, 256);
+    label = 'edit caption';
   } else if (field === 'locked' || field === 'dashed') {
     patch[field] = !!value;
     label = `edit ${field}`;
