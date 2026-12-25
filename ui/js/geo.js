@@ -106,6 +106,13 @@ export function selectedBaseItems(items, selectedIds) {
   return out;
 }
 
+/** The one ungrouped image in the canvas selection, or null. Image-mode handles act on it. */
+export function singleSelectedImage(items, selection) {
+  const base = selectedBaseItems(items, selection);
+  if (base.length === 1 && base[0].kind === 'image' && !base[0].group) return base[0];
+  return null;
+}
+
 /** The resizable frame for a selection: shown when 1 item OR all selected items form one group. */
 export function selectionFrame(items, selectedIds) {
   const base = selectedBaseItems(items, selectedIds);

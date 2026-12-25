@@ -1,11 +1,11 @@
 // Pointer / wheel / keyboard interaction state machine for the canvas.
 import { S, hooks, issueByKey, itemById, renderNow, markInspector } from './state.js';
 import {
-  itemBounds, unionBounds, selectedBaseItems, selectionFrame,
+  itemBounds, unionBounds, selectedBaseItems, selectionFrame, singleSelectedImage,
   arrowPoints, arrowBounds, isArrow, isFreeArrow, isConnected, anchorPoint, resolvedSides,
   nonArrow, clamp, round2, distToPath, newId, SIDES,
 } from './geo.js';
-import { worldFromScreen, screenFromWorld, visibleWorldRect, handlePoints } from './render.js';
+import { worldFromScreen, screenFromWorld, visibleWorldRect, handlePoints, cropHandlePoints, rotateHandlePoints, imageGeometry, normalizeAngle } from './render.js';
 import {
   runOps, cloneItem, upsertPatches, createBasicItem, createArrowFree, connectItems, requestImagePicker,
   duplicateSelection, deleteSelection, alignSelection, autoFlowSelection, autoCollageSelection,
@@ -52,8 +52,24 @@ export function hitArrow(wx, wy) {
   }
   return null;
 }
+function imageModeTarget() {
+  if (!S.imgMode || !S.board) return null;
+  return singleSelectedImage(S.board.items, S.selection);
+}
 function hitHandleAt(sx, sy) {
   if (!S.board) return null;
+  const target = imageModeTarget();
+  if (target) {
+    const list = S.imgMode === 'crop' ? cropHandlePoints(target) : rotateHandlePoints(target);
+    let best = null, bestD = 0;
+    for (const hp of list) {
+      const sp = screenFromWorld(hp.x, hp.y);
+      const d = Math.hypot(sp.x - sx, sp.y - sy);
+      const lim = Math.max(9.5, Number(hp.r) || 9.5);
+      if (d <= lim && (!best || d < bestD)) { best = hp; bestD = d; }
+    }
+    return best ? { name: best.name, cursor: best.cursor || 'pointer', kind: best.kind } : null;
+  }
   const frame = selectionFrame(S.board.items, S.selection);
   if (!frame) return null;
   let best = null, bestD = 9.5;
@@ -99,6 +115,9 @@ function hoverHintText() {
 export function toolHint() {
   if (!S.board) return 'CONNECTING';
   if (S.editing) return 'EDITING TEXT // Ctrl+Enter commit · Esc cancel';
+  const target = imageModeTarget();
+  if (target && S.imgMode === 'crop') return 'CROP HANDLES :: drag edges/corners to trim · Shift+C toggles · Esc exits';
+  if (target && S.imgMode === 'rotate') return 'ROTATE HANDLES :: drag corners or top knob · Shift snaps 15° · Shift+R toggles · Esc exits';
   const grid = S.board.view.settings.grid;
   const mag = S.board.view.settings.snap ? 'MAGNET ON' : 'MAGNET OFF';
   return `${hoverHintText()} — ${mag} / GRID ${grid}`;
@@ -111,14 +130,40 @@ function refreshHint() {
 function setTool(tool) {
   if (!S.board) return;
   S.tool = tool;
+  S.imgMode = null;
   S.connectPending = null;
   S.previewArrow = null;
   S.hover = null; S.hoverHandle = null; S.hoverLink = false;
   hooks.palette();
   refreshHint();
+  markInspector();
   renderNow();
 }
 export function setCanvasTool(tool) { setTool(tool); }
+
+function clearImageMode() {
+  if (!S.imgMode) return;
+  S.imgMode = null;
+  S.hoverHandle = null;
+  refreshHint(); markInspector(); renderNow();
+}
+
+export function toggleImageMode(mode) {
+  if (!S.board) return;
+  const target = singleSelectedImage(S.board.items, S.selection);
+  if (!target) {
+    if (S.imgMode) clearImageMode();
+    hooks.toast?.('warn', 'SELECT ONE IMAGE', 'image handles need exactly one selected image');
+    return;
+  }
+  if (S.tool !== 'select') setTool('select');
+  S.imgMode = S.imgMode === mode ? null : mode;
+  S.hoverHandle = null;
+  refreshHint(); markInspector(); renderNow();
+  if (S.imgMode === 'crop') hooks.toast?.('ok', 'CROP HANDLES', 'Drag the lime handles to trim · Shift+C or Esc exits');
+  else if (S.imgMode === 'rotate') hooks.toast?.('ok', 'ROTATE HANDLES', 'Drag any corner or the top knob · Shift snaps 15°');
+  else hooks.toast?.('ok', 'IMAGE HANDLES', 'Normal resize handles');
+}
 
 function snapGrid(v, g) { return Math.round(v / g) * g; }
 function targetBounds() {
@@ -263,11 +308,19 @@ export function attachCanvasInteractions(canvas) {
     ev.preventDefault();
     S.snapGuides = [];
     const handle = hitHandleAt(sp.x, sp.y);
-    if (handle) { startResize(handle, sp, ev); canvas.setPointerCapture?.(ev.pointerId); return; }
+    if (handle) {
+      const imgIt = imageModeTarget();
+      if (imgIt && S.imgMode === 'crop') startCrop(imgIt, handle, sp, ev);
+      else if (imgIt && S.imgMode === 'rotate') startRotate(imgIt, handle, sp, ev);
+      else startResize(handle, sp, ev);
+      canvas.setPointerCapture?.(ev.pointerId);
+      return;
+    }
     const ah = hitArrowHandleAt(sp.x, sp.y);
     if (ah) { startArrowResize(ah, ev); canvas.setPointerCapture?.(ev.pointerId); return; }
     const hit = hitBaseItem(wx, wy);
     if (hit) {
+      if (S.imgMode && imageModeTarget()?.id !== hit.id) clearImageMode();
       if (hit.kind === 'link' && inLinkHotspot(hit, wx, wy)) { openLinkItem(hit.id); return; }
       const unitIds = hit.group ? S.board.items.filter((i) => !isArrow(i) && i.group === hit.group).map((i) => i.id) : [hit.id];
       if (ev.shiftKey) {
@@ -296,6 +349,7 @@ export function attachCanvasInteractions(canvas) {
       return;
     }
     // empty space -> marquee (keep selection with Shift)
+    if (S.imgMode) clearImageMode();
     const initial = ev.shiftKey ? new Set(S.selection) : new Set();
     if (!ev.shiftKey) S.selection = new Set();
     S.marquee = { x0: wx, y0: wy, x1: wx, y1: wy, initial, drag: false };
@@ -329,6 +383,26 @@ export function attachCanvasInteractions(canvas) {
     if (!ar) return;
     S.gesture = { type: 'resizeArrow', arrowId: ar.id, end: ah.end, orig: cloneItem(ar), moved: false };
     canvas.setPointerCapture?.(ev.pointerId);
+  }
+  function startCrop(it, handle, sp, ev) {
+    const g = imageGeometry(it);
+    if (!g) return;
+    S.gesture = {
+      type: 'cropImage', itemId: it.id, handle: handle.name, geom: g,
+      orig: cloneItem(it), start: screenPointToWorld(sp), moved: false,
+    };
+    S.hoverHandle = handle.name;
+  }
+  function startRotate(it, handle, sp, ev) {
+    const p = screenPointToWorld(sp);
+    const b = itemBounds(it);
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    S.gesture = {
+      type: 'rotateImage', itemId: it.id, handle: handle.name,
+      rot0: normalizeAngle(it.rotate), angle0: Math.atan2(p.y - cy, p.x - cx),
+      center: { x: cx, y: cy }, orig: cloneItem(it), moved: false,
+    };
+    S.hoverHandle = handle.name;
   }
 
   function gestureMove(ev, sp) {
@@ -434,6 +508,65 @@ export function attachCanvasInteractions(canvas) {
       g.moved = true;
       S.snapGuides = guides;
       renderNow();
+    } else if (g.type === 'cropImage') {
+      const it = itemById(g.itemId);
+      if (!it) return;
+      const g0 = g.geom;
+      const dx = wx - g.start.x, dy = wy - g.start.y;
+      const hname = g.handle;
+      if (g0.deg < 1e-6) {
+        // Axis-aligned: trim the visible picture rect inside the asset bounds.
+        // The tile box hugs the trimmed rect so PowerPoint-style edges are the
+        // picture edges. Native window maths mirrors the renderer exactly.
+        const { b, sc, sx, sy, iw, ih, cx, cy, dw, dh, cover } = g0;
+        const contentX = cx - dw / 2, contentY = cy - dh / 2;
+        const vx0 = cover ? b.x : contentX, vy0 = cover ? b.y : contentY;
+        const vw0 = cover ? b.w : dw, vh0 = cover ? b.h : dh;
+        const fullX = contentX - sx * sc, fullY = contentY - sy * sc;
+        const fullX1 = fullX + iw * sc, fullY1 = fullY + ih * sc;
+        const minW = Math.max(8, sc), minH = Math.max(8, sc);
+        let l = vx0, t = vy0, r = vx0 + vw0, bt = vy0 + vh0;
+        if (hname.includes('w')) l = Math.max(fullX, Math.min(vx0 + dx, r - minW));
+        if (hname.includes('e')) r = Math.min(fullX1, Math.max(r + dx, l + minW));
+        if (hname.includes('n')) t = Math.max(fullY, Math.min(vy0 + dy, bt - minH));
+        if (hname.includes('s')) bt = Math.min(fullY1, Math.max(bt + dy, t + minH));
+        const nsx = sx + (l - contentX) / sc;
+        const nsy = sy + (t - contentY) / sc;
+        const nsw = (r - l) / sc;
+        const nsh = (bt - t) / sc;
+        it.x = round2(l); it.y = round2(t); it.w = round2(r - l); it.h = round2(bt - t);
+        it.crop = `${round2(nsx)},${round2(nsy)},${round2(nsw)},${round2(nsh)}`;
+      } else {
+        // Rotated: trim along the picture's local axes; the frame stays fixed
+        // and the new crop window refits inside it.
+        const co = Math.cos(g0.th), si = Math.sin(g0.th);
+        const dxl = dx * co + dy * si;
+        const dyl = -dx * si + dy * co;
+        const kx = dxl / g0.sc, ky = dyl / g0.sc;
+        let x0 = g0.sx, y0 = g0.sy, w0 = g0.sw, h0 = g0.sh;
+        if (hname.includes('w')) {
+          const nx = Math.max(0, Math.min(x0 + w0 - 1, x0 + kx));
+          w0 += x0 - nx; x0 = nx;
+        }
+        if (hname.includes('e')) w0 = Math.max(1, Math.min(g0.iw - x0, w0 + kx));
+        if (hname.includes('n')) {
+          const ny = Math.max(0, Math.min(y0 + h0 - 1, y0 + ky));
+          h0 += y0 - ny; y0 = ny;
+        }
+        if (hname.includes('s')) h0 = Math.max(1, Math.min(g0.ih - y0, h0 + ky));
+        it.crop = `${round2(x0)},${round2(y0)},${round2(w0)},${round2(h0)}`;
+      }
+      g.moved = true;
+      renderNow();
+    } else if (g.type === 'rotateImage') {
+      const it = itemById(g.itemId);
+      if (!it) return;
+      const ang = Math.atan2(wy - g.center.y, wx - g.center.x);
+      let deg = normalizeAngle(g.rot0 + (ang - g.angle0) * 180 / Math.PI);
+      if (ev.shiftKey) deg = normalizeAngle(Math.round(deg / 15) * 15);
+      it.rotate = round2(deg);
+      g.moved = true;
+      renderNow();
     } else if (g.type === 'resizeArrow') {
       const ar = itemById(g.arrowId); if (!ar) return;
       const settings = S.board.view.settings;
@@ -521,6 +654,22 @@ export function attachCanvasInteractions(canvas) {
       const items = g.movable.map((m) => cloneItem(m));
       runOps([{ op: 'upsert', items }], 'resize').then(() => markInspector());
       renderNow();
+    } else if (g.type === 'cropImage') {
+      const cur = itemById(g.itemId);
+      if (cur && g.moved) {
+        runOps([{ op: 'upsert', items: [cloneItem(cur)] }], 'crop image').then(() => { markInspector(); refreshHint(); hooks.status?.(); });
+      } else if (cur && g.orig) {
+        cur.x = g.orig.x; cur.y = g.orig.y; cur.w = g.orig.w; cur.h = g.orig.h; cur.crop = g.orig.crop;
+      }
+      markInspector(); refreshHint(); renderNow();
+    } else if (g.type === 'rotateImage') {
+      const cur = itemById(g.itemId);
+      if (cur && g.moved) {
+        runOps([{ op: 'upsert', items: [cloneItem(cur)] }], 'rotate image').then(() => { markInspector(); refreshHint(); hooks.status?.(); });
+      } else if (cur && g.orig) {
+        cur.rotate = g.orig.rotate;
+      }
+      markInspector(); refreshHint(); renderNow();
     } else if (g.type === 'resizeArrow') {
       const ar = itemById(g.arrowId);
       if (ar) runOps([{ op: 'upsert', items: [cloneItem(ar)] }], 'arrow reshape').then(() => markInspector());
@@ -543,8 +692,22 @@ export function attachCanvasInteractions(canvas) {
 
   canvas.addEventListener('pointercancel', (ev) => {
     const g = S.gesture; if (!g) return;
+    // A cancelled gesture must leave the board exactly as it was before the press.
+    if (g.type === 'cropImage' || g.type === 'rotateImage') {
+      const cur = itemById(g.itemId);
+      if (cur && g.orig) { cur.x = g.orig.x; cur.y = g.orig.y; cur.w = g.orig.w; cur.h = g.orig.h; cur.crop = g.orig.crop; cur.rotate = g.orig.rotate; }
+    } else if (g.type === 'move' && g.starts) {
+      for (const m of g.movable || []) { const s = g.starts.get(m.id); if (s) { m.x = s.x; m.y = s.y; } }
+    } else if (g.type === 'resize' && g.snaps) {
+      for (const m of g.movable || []) { const s = g.snaps.get(m.id); if (s) { m.x = s.x; m.y = s.y; m.w = s.w; m.h = s.h; } }
+    } else if (g.type === 'resizeArrow' && g.orig) {
+      const cur = itemById(g.arrowId);
+      if (cur) { cur.x = g.orig.x; cur.y = g.orig.y; cur.x2 = g.orig.x2; cur.y2 = g.orig.y2; }
+    } else if (g.type === 'pan' && g.startCam) {
+      S.cam.x = g.startCam.x; S.cam.y = g.startCam.y;
+    }
     S.gesture = null; S.marquee = null; S.previewArrow = null; S.snapGuides = [];
-    renderNow();
+    refreshHint(); renderNow();
   });
 
   canvas.addEventListener('dblclick', (ev) => {
@@ -687,6 +850,7 @@ export function attachGlobalKeys() {
     if (key === ' ') { ev.preventDefault(); S.spaceDown = true; canvasCursorGrab(true); return; }
     if (key === 'Escape') {
       if (S.editing) return; // editor handles
+      if (S.imgMode) { clearImageMode(); hooks.toast?.('ok', 'IMAGE HANDLES', 'Normal resize handles'); return; }
       if (S.connectPending) { S.connectPending = null; refreshHint(); renderNow(); return; }
       if (S.tool !== 'select') { setTool('select'); return; }
       if (S.selection.size) { S.selection.clear(); hooks.selectionBar(); markInspector(); renderNow(); }
@@ -704,6 +868,8 @@ export function attachGlobalKeys() {
       return;
     }
     const kl = key.toLowerCase();
+    if (ev.shiftKey && kl === 'c') { ev.preventDefault(); toggleImageMode('crop'); return; }
+    if (ev.shiftKey && kl === 'r') { ev.preventDefault(); toggleImageMode('rotate'); return; }
     if (kl === 'v') setTool('select');
     else if (kl === 'h') setTool('pan');
     else if (kl === 's') setTool('sticky');

@@ -9,7 +9,7 @@ import {
   alignSelection, autoCollageSelection, autoFlowSelection, setSettings, resyncState, runOps, cloneItem,
 } from './actions.js';
 import { updateIssue, updateIssueStatus, deleteIssue, issueCounts } from './workflow.js';
-import { openLinkItem } from './interactions.js';
+import { openLinkItem, toggleImageMode } from './interactions.js';
 import { copyText, toast } from './ui.js';
 
 let bound = false;
@@ -22,6 +22,11 @@ function labelRow(text, right = '') {
 }
 function fieldWrap(label, control) {
   return `<div class="field"><span class="lbl">${escapeHtml(label)}</span>${control}</div>`;
+}
+function fxSlider(field, label, value, min, max, step, unit = '') {
+  const v = round2(numOr(value, min));
+  return `<div class="fxRow"><div class="fxHead"><span>${label}</span><b data-fx-read="${field}">${v}${unit}</b></div>
+    <input class="fxRange" type="range" data-fx="${field}" data-fx-unit="${unit}" aria-label="${label}" min="${min}" max="${max}" step="${step}" value="${v}"></div>`;
 }
 function numInput(pv, value, { step = 1, min = null, max = null, label = '' } = {}) {
   const attrs = [`type="number"`, `data-pv="${pv}"`, `data-field="${pv}"`, `value="${Number.isFinite(Number(value)) ? round2(value) : 0}"`, `step="${step}"`];
@@ -169,8 +174,27 @@ function itemPanel(it, baseSel) {
         ])}
         ${labelRow('IMAGE CAPTION')}
         ${textInput('caption', it.caption, 'Caption (polaroid / tape frames)', { max: 256, label: 'image caption' })}
-        <div class="actionGrid"><button class="btn" data-action="cropImage">CROP…</button><button class="btn" data-action="resetCrop" ${it.crop ? '' : 'disabled'}>RESET CROP</button></div>
-        ${it.crop ? `<p class="formNote" style="margin-top:6px">CROPPED WINDOW: ${escapeHtml(it.crop)} (native px)</p>` : `<p class="formNote" style="margin-top:6px">FULL IMAGE — crop to a window in native pixels.</p>`}
+        ${labelRow('EDGE HANDLE MODES', '<span>SHIFT+C / SHIFT+R</span>')}
+        <div class="actionGrid">
+          <button class="btn${S.imgMode === 'crop' ? ' active' : ''}" data-action="cropHandles">${S.imgMode === 'crop' ? '✓ ' : ''}CROP HANDLES</button>
+          <button class="btn${S.imgMode === 'rotate' ? ' active' : ''}" data-action="rotateHandles">${S.imgMode === 'rotate' ? '✓ ' : ''}ROTATE HANDLES</button>
+          <button class="btn" data-action="resetCrop" ${it.crop ? '' : 'disabled'}>RESET CROP</button>
+        </div>
+        <p class="formNote" style="margin-top:6px">${it.crop ? `CROPPED WINDOW: ${escapeHtml(it.crop)} px · press Shift+C and drag the lime handles in place.` : 'FULL IMAGE — press Shift+C, then drag the lime edge handles on the picture to crop in place (no popup).'}</p>
+        <div class="fxBlock">
+          ${fxSlider('rotate', 'ROTATE', it.rotate, 0, 360, 5, '°')}
+          ${fxSlider('brightness', 'BRIGHTNESS', it.brightness, 0, 200, 5, '%')}
+          ${fxSlider('contrast', 'CONTRAST', it.contrast, 0, 200, 5, '%')}
+          ${fxSlider('saturation', 'SATURATION', it.saturation, 0, 200, 5, '%')}
+          ${fxSlider('hue', 'HUE SHIFT', it.hue, -180, 180, 5, '°')}
+          ${fxSlider('vignette', 'VIGNETTE STRENGTH', it.vignette, 0, 100, 1, '%')}
+          ${fxSlider('vignette_radius', 'VIGNETTE RADIUS', it.vignette_radius, 0, 100, 5, '%')}
+        </div>
+        <div class="actionGrid">
+          <button class="btn" data-action="resetEffects" title="Brightness/contrast/saturation/hue back to default, vignette off">RESET EFFECTS</button>
+          <button class="btn" data-action="resetRotation" ${Number(it.rotate) ? '' : 'disabled'}>0° ROTATION</button>
+        </div>
+        <p class="formNote" style="margin-top:6px">${it.rotate ? `ROTATED ${round2(it.rotate)}° — Shift+R turns corners into rotate grips; Shift snaps 15°.` : 'Shift+R turns the corners + top knob into rotation grips; hold Shift to snap 15°.'}</p>
         <div class="actionGrid"><button class="btn" data-action="replaceImage">REPLACE ASSET</button><button class="btn" data-action="copyAsset" title="Copy full SHA-256 asset id">COPY SHA</button></div>
       </div>
     </div>`);
@@ -407,7 +431,17 @@ async function commitItemField(field, rawEl, value) {
   const patch = {};
   let label = 'edit item';
   const numeric = ['x', 'y', 'w', 'h', 'x2', 'y2'];
-  if (numeric.includes(field)) {
+  const fxRanges = {
+    rotate: [0, 360], brightness: [0, 200], contrast: [0, 200], saturation: [0, 200],
+    hue: [-180, 180], vignette: [0, 100], vignette_radius: [0, 100],
+  };
+  if (fxRanges[field]) {
+    const v = Number(value);
+    if (!Number.isFinite(v)) { toast('err', 'INVALID NUMBER', `${field} must be numeric`); resyncState(); return; }
+    const [lo, hi] = fxRanges[field];
+    patch[field] = round2(Math.max(lo, Math.min(hi, v)));
+    label = `image ${field}`;
+  } else if (numeric.includes(field)) {
     const v = Number(value);
     if (!Number.isFinite(v)) { toast('err', 'INVALID NUMBER', `${field} must be numeric`); resyncState(); return; }
     if (field === 'w' || field === 'h') patch[field] = Math.max(8, Math.abs(v));
@@ -439,9 +473,23 @@ async function commitItemField(field, rawEl, value) {
   await upsertPatches([{ id: target.id, patch }], label);
 }
 
+function onInspectorInput(ev) {
+  const el = ev.target;
+  if (!el || !el.dataset?.fx || !S.board) return;
+  const it = S.selection.size === 1 ? itemById([...S.selection][0]) : null;
+  if (!it || it.kind !== 'image') return;
+  const v = Number(el.value);
+  if (!Number.isFinite(v)) return;
+  it[el.dataset.fx] = round2(v);
+  const read = document.querySelector(`#inspector [data-fx-read="${el.dataset.fx}"]`);
+  if (read) read.textContent = `${round2(v)}${el.dataset.fxUnit || ''}`;
+  renderNow();
+}
+
 function onInspectorChange(ev) {
   const el = ev.target;
   if (!el || !el.dataset) return;
+  if (el.dataset.fx) { commitItemField(el.dataset.fx, el, Number(el.value)).then(() => renderInspector()); return; }
   if (el.hasAttribute('data-board-grid')) {
     setSettings({ grid: Number(el.value) }).then(() => { renderInspector(); });
     return;
@@ -546,6 +594,24 @@ function runAction(action, el) {
       if (id) hooks.cropImage?.(id);
       break;
     }
+    case 'cropHandles': toggleImageMode('crop'); break;
+    case 'rotateHandles': toggleImageMode('rotate'); break;
+    case 'resetRotation': {
+      const id = S.selection.size === 1 ? [...S.selection][0] : null;
+      const it = id ? itemById(id) : null;
+      if (it?.kind === 'image' && Number(it.rotate)) {
+        runOps([{ op: 'upsert', items: [cloneItem(it, { rotate: 0 })] }], 'reset rotation').then(() => renderInspector());
+      }
+      break;
+    }
+    case 'resetEffects': {
+      const id = S.selection.size === 1 ? [...S.selection][0] : null;
+      const it = id ? itemById(id) : null;
+      if (it?.kind === 'image') {
+        runOps([{ op: 'upsert', items: [cloneItem(it, { brightness: 100, contrast: 100, saturation: 100, hue: 0, vignette: 0, vignette_radius: 50 })] }], 'reset image effects').then(() => renderInspector());
+      }
+      break;
+    }
     case 'resetCrop': {
       const id = S.selection.size === 1 ? [...S.selection][0] : null;
       const it = id ? itemById(id) : null;
@@ -600,6 +666,7 @@ export function initInspector() {
   bound = true;
   const root = document.getElementById('inspector');
   if (!root) return;
+  root.addEventListener('input', onInspectorInput);
   root.addEventListener('change', onInspectorChange);
   root.addEventListener('click', onInspectorClick);
   root.addEventListener('keydown', (ev) => {

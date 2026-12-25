@@ -11,7 +11,7 @@ The MCP endpoint covers the same edits through high-level tools; see [MCP.md](MC
 | `GET /` | Embedded CyberApple Board UI (`text/html`). |
 | `GET /favicon.ico` | Embedded icon (`image/x-icon`). |
 | `GET /ui/{*path}` | Immutable embedded UI assets (CSS/JS), cache-safe. |
-| `GET /api/info` | `{app:"CyberAppleBoard", version:"0.1.1", port, mcp_url, api_url, data_dir, started_ms, last_latency_us}` |
+| `GET /api/info` | `{app:"CyberAppleBoard", version:"0.1.2", port, mcp_url, api_url, data_dir, started_ms, last_latency_us}` |
 | `GET /api/state` | `{type:"state", rev, state:<manifest>, file, dirty, undo, redo, saved_at_ms, saved_bytes, workspace}`. This is the live manifest plus volatile server fields and the open-tab strip. |
 | `GET /api/tabs` | `{workspace}` — ordered tab summaries and active id for the open boards. |
 | `GET /api/blob/{asset-id}` | Original image bytes with stored MIME type, `200`, or `404` for invalid/missing id. `asset-id` must be 64 lowercase hex chars. |
@@ -77,6 +77,8 @@ The Op enum is tagged by `"op"` snake_case:
 | `column_delete` | `id`, optional `move_to` | Moves issues to target lane or first survivor; cannot delete last lane. |
 
 Batch application is all-or-nothing: any invalid op rejects the whole batch with `400` and no SSE event. Rev increments once per accepted batch that affects content; cameras and pure UI reads do not. `history:true` marks batches recorded for undo (camera-only metadata changes do not).
+
+Image-only item fields accepted by `upsert` (and MCP `board_update_item`): `crop` — `"x,y,w,h"` in native asset pixels (`x,y ≥ 0`, `w,h ≥ 1`; empty = full asset), `rotate` — `0..360` degrees clockwise, `frame` — `none`, `classic`, `polaroid`, `tape` or `corner`, `caption` — ≤ 256 chars, `brightness` / `contrast` / `saturation` — `0..200` percent (100 = identity), `hue` — `-180..180` degrees, `vignette` — `0..100` strength, `vignette_radius` — `0..100` inner radius. Values are range-checked; setting an image transform/effect/frame/caption on a non-image item is rejected and rolled back.
 
 ### `POST /api/asset` — upload an image blob
 

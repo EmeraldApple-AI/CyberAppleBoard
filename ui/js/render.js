@@ -4,7 +4,7 @@ import {
   COLORS, hex, rgb, itemBounds, unionBounds, arrowPoints, arrowBounds, isArrow, isFreeArrow,
   wrapParagraphs, truncateText, shortId,
 } from './geo.js';
-import { selectionFrame, selectedBaseItems, nonArrow } from './geo.js';
+import { selectionFrame, selectedBaseItems, nonArrow, singleSelectedImage } from './geo.js';
 
 export function worldFromScreen(sx, sy) {
   return { x: sx / S.cam.zoom + S.cam.x, y: sy / S.cam.zoom + S.cam.y };
@@ -28,6 +28,119 @@ export function handlePoints(f) {
     { name: 'sw', x: f.x, y: f.y1, cursor: 'nesw-resize' },
     { name: 'w', x: f.x, y: f.y + f.h / 2, cursor: 'ew-resize' },
   ];
+}
+
+// --- Image transform / effect geometry -----------------------------------
+export function normalizeAngle(deg) { return (((Number(deg) || 0) % 360) + 360) % 360; }
+
+function fxNum(v, fallback) { const n = Number(v); return Number.isFinite(n) ? n : fallback; }
+
+/** Native crop window of an image item, clamped to the asset bounds. */
+export function cropWindow(it, iw, ih) {
+  let sx = 0, sy = 0, sw = iw, sh = ih;
+  if (it.crop) {
+    const nums = String(it.crop).split(',').map(Number);
+    if (nums.length === 4 && nums.every(Number.isFinite)) {
+      sx = Math.max(0, Math.min(iw - 1, nums[0]));
+      sy = Math.max(0, Math.min(ih - 1, nums[1]));
+      sw = Math.max(1, Math.min(iw - sx, nums[2]));
+      sh = Math.max(1, Math.min(ih - sy, nums[3]));
+    }
+  }
+  return { sx, sy, sw, sh };
+}
+
+/**
+ * Draw geometry for an image item: crop window, rotation, rendered bounding box
+ * and the contain/cover scale (world units per native pixel). The renderer
+ * fits the rotated bounding box into the item frame so rotated pictures never
+ * spill over the frame.
+ */
+export function imageGeometry(it) {
+  const meta = it ? assetMeta(it.asset) : null;
+  if (!it || !meta || !(meta.width > 0) || !(meta.height > 0)) return null;
+  const b = itemBounds(it);
+  const win = cropWindow(it, meta.width, meta.height);
+  const deg = normalizeAngle(it.rotate);
+  const th = (deg * Math.PI) / 180;
+  const cs = Math.abs(Math.cos(th)), sn = Math.abs(Math.sin(th));
+  const rw = win.sw * cs + win.sh * sn;
+  const rh = win.sw * sn + win.sh * cs;
+  const cover = (it.fit || 'contain') === 'cover';
+  const sc = cover ? Math.max(b.w / rw, b.h / rh) : Math.min(b.w / rw, b.h / rh);
+  const dw = win.sw * sc, dh = win.sh * sc;
+  const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+  return { b, iw: meta.width, ih: meta.height, ...win, deg, th, cs, sn, rw, rh, cover, sc, dw, dh, cx, cy };
+}
+
+function orientedRectPoints(g) {
+  const ux = Math.cos(g.th), uy = Math.sin(g.th);
+  const vx = -Math.sin(g.th), vy = Math.cos(g.th);
+  const hw = g.dw / 2, hh = g.dh / 2;
+  const pt = (lx, ly) => ({ x: g.cx + ux * lx + vx * ly, y: g.cy + uy * lx + vy * ly });
+  return {
+    nw: pt(-hw, -hh), n: pt(0, -hh), ne: pt(hw, -hh), e: pt(hw, 0),
+    se: pt(hw, hh), s: pt(0, hh), sw: pt(-hw, hh), w: pt(-hw, 0),
+  };
+}
+
+/** Eight trim handles on the visible picture rect (PowerPoint-style crop). */
+export function cropHandlePoints(it) {
+  const g = imageGeometry(it);
+  if (!g) return [];
+  if (g.deg < 1e-6) {
+    // contain: content rect inside the frame; cover: clipped picture fills the frame
+    const v = g.cover
+      ? { x: g.b.x, y: g.b.y, w: g.b.w, h: g.b.h, x1: g.b.x1, y1: g.b.y1 }
+      : { x: g.cx - g.dw / 2, y: g.cy - g.dh / 2, w: g.dw, h: g.dh, x1: g.cx + g.dw / 2, y1: g.cy + g.dh / 2 };
+    return handlePoints(v).map((hp) => ({ ...hp, kind: 'crop' }));
+  }
+  const P = orientedRectPoints(g);
+  const cursors = { nw: 'nwse-resize', n: 'ns-resize', ne: 'nesw-resize', e: 'ew-resize', se: 'nwse-resize', s: 'ns-resize', sw: 'nesw-resize', w: 'ew-resize' };
+  return Object.entries(P).map(([name, p]) => ({ name, x: p.x, y: p.y, cursor: cursors[name] || 'pointer', kind: 'crop' }));
+}
+
+/** Rotate-mode handles: four corner grips + a PowerPoint-style stalk knob. */
+export function rotateHandlePoints(it) {
+  const b = itemBounds(it);
+  const cx = b.x + b.w / 2;
+  const off = 30 / (S.cam.zoom || 1);
+  return [
+    { name: 'rnw', x: b.x, y: b.y, cursor: 'grab', r: 9.5, kind: 'rotate' },
+    { name: 'rne', x: b.x1, y: b.y, cursor: 'grab', r: 9.5, kind: 'rotate' },
+    { name: 'rse', x: b.x1, y: b.y1, cursor: 'grab', r: 9.5, kind: 'rotate' },
+    { name: 'rsw', x: b.x, y: b.y1, cursor: 'grab', r: 9.5, kind: 'rotate' },
+    { name: 'rotate', x: cx, y: b.y - off, cursor: 'grab', r: 12, kind: 'rotate' },
+  ];
+}
+
+/** CSS filter string for brightness / contrast / saturation / hue. */
+export function imageFilter(it) {
+  const parts = [];
+  const bri = fxNum(it.brightness, 100), con = fxNum(it.contrast, 100);
+  const sat = fxNum(it.saturation, 100), hue = fxNum(it.hue, 0);
+  if (Math.abs(bri - 100) > 1e-6) parts.push(`brightness(${(Math.max(0, bri) / 100).toFixed(3)})`);
+  if (Math.abs(con - 100) > 1e-6) parts.push(`contrast(${(Math.max(0, con) / 100).toFixed(3)})`);
+  if (Math.abs(sat - 100) > 1e-6) parts.push(`saturate(${(Math.max(0, sat) / 100).toFixed(3)})`);
+  if (Math.abs(hue) > 1e-6) parts.push(`hue-rotate(${hue.toFixed(2)}deg)`);
+  return parts.join(' ');
+}
+
+function drawVignette(ctx, b, it) {
+  const strength = Math.max(0, Math.min(100, fxNum(it.vignette, 0)));
+  if (!(strength > 0)) return;
+  const radiusFrac = Math.max(0.05, Math.min(1, fxNum(it.vignette_radius, 50) / 100));
+  const outer = 1.5;
+  const inner = Math.max(0.02, Math.min(outer - 0.05, radiusFrac * outer));
+  ctx.save();
+  ctx.translate(b.x + b.w / 2, b.y + b.h / 2);
+  ctx.scale(b.w / 2, b.h / 2);
+  const g = ctx.createRadialGradient(0, 0, inner, 0, 0, outer);
+  g.addColorStop(0, 'rgba(2,5,11,0)');
+  g.addColorStop(1, `rgba(2,5,11,${(strength / 100 * 0.85).toFixed(3)})`);
+  ctx.fillStyle = g;
+  ctx.fillRect(-1.2, -1.2, 2.4, 2.4);
+  ctx.restore();
 }
 
 let canvasEl = null, ctx2d = null, miniEl = null, miniCtx = null, minimapDpr = 1;
@@ -401,31 +514,30 @@ function drawImage(ctx, it, now) {
   ctx.fillStyle = '#070d18'; ctx.fill();
   ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
   if (rec && rec.status === 'ready' && rec.img.naturalWidth > 0) {
+    const g = imageGeometry(it);
     ctx.save();
     cutPath(ctx, b.x + 1, b.y + 1, b.w - 2, b.h - 2, Math.min(12, b.w * 0.06, b.h * 0.06));
     ctx.clip();
-    const iw = rec.img.naturalWidth, ih = rec.img.naturalHeight;
-    // Crop: source window in native pixels, clamped to the asset bounds.
-    // Empty = whole asset. Drawn with the same contain/cover math on the
-    // window so a cropped tile fills its frame without covering the crop.
-    let sx = 0, sy = 0, sw = iw, sh = ih;
-    if (it.crop) {
-      const nums = String(it.crop).split(',').map(Number);
-      if (nums.length === 4 && nums.every(Number.isFinite)) {
-        sx = Math.max(0, Math.min(iw - 1, nums[0]));
-        sy = Math.max(0, Math.min(ih - 1, nums[1]));
-        sw = Math.max(1, Math.min(iw - sx, nums[2]));
-        sh = Math.max(1, Math.min(ih - sy, nums[3]));
-      }
+    if (g) {
+      // Crop window + rotation + colour filter. The rotated bounding box fits
+      // the frame (contain/cover), so the picture never spills outside it.
+      const filter = imageFilter(it);
+      ctx.save();
+      if (filter) ctx.filter = filter;
+      ctx.translate(g.cx, g.cy);
+      ctx.rotate(g.th);
+      ctx.drawImage(rec.img, g.sx, g.sy, g.sw, g.sh, -g.dw / 2, -g.dh / 2, g.dw, g.dh);
+      ctx.filter = 'none';
+      ctx.restore();
+    } else {
+      const iw = rec.img.naturalWidth, ih = rec.img.naturalHeight;
+      ctx.drawImage(rec.img, 0, 0, iw, ih, b.x, b.y, b.w, b.h);
     }
-    const cover = (it.fit || 'contain') === 'cover';
-    const sc = cover ? Math.max(b.w / sw, b.h / sh) : Math.min(b.w / sw, b.h / sh);
-    const dw = sw * sc, dh = sh * sc;
-    ctx.drawImage(rec.img, sx, sy, sw, sh, b.x + (b.w - dw) / 2, b.y + (b.h - dh) / 2, dw, dh);
-    // subtle dark vignette at bottom for chrome legibility
-    const g = ctx.createLinearGradient(0, b.y + b.h - 30, 0, b.y + b.h);
-    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(2,5,11,0.45)');
-    ctx.fillStyle = g; ctx.fillRect(b.x, b.y + b.h - 30, b.w, 30);
+    // subtle dark bottom gradient for chrome legibility
+    const gd = ctx.createLinearGradient(0, b.y + b.h - 30, 0, b.y + b.h);
+    gd.addColorStop(0, 'rgba(0,0,0,0)'); gd.addColorStop(1, 'rgba(2,5,11,0.45)');
+    ctx.fillStyle = gd; ctx.fillRect(b.x, b.y + b.h - 30, b.w, 30);
+    drawVignette(ctx, b, it);
     ctx.restore();
   } else {
     drawImagePlaceholder(ctx, b, it, now);
@@ -613,6 +725,57 @@ function drawArrow(ctx, it, pts, active) {
 }
 
 // --- Selection / overlay chrome -------------------------------------------
+function drawCropChrome(ctx, it) {
+  const pts = cropHandlePoints(it);
+  if (!pts.length) return;
+  const by = {};
+  for (const hp of pts) by[hp.name] = screenFromWorld(hp.x, hp.y);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(201,255,74,0.9)'; ctx.lineWidth = 1.1; ctx.setLineDash([6, 5]);
+  ctx.beginPath(); ctx.moveTo(by.nw.x, by.nw.y);
+  ctx.lineTo(by.ne.x, by.ne.y); ctx.lineTo(by.se.x, by.se.y); ctx.lineTo(by.sw.x, by.sw.y);
+  ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
+  for (const hp of pts) {
+    const sp = by[hp.name];
+    const active = S.hoverHandle === hp.name;
+    ctx.fillStyle = active ? '#c9ff4a' : '#071323';
+    ctx.strokeStyle = active ? '#f3ffd0' : 'rgba(201,255,74,0.95)';
+    ctx.lineWidth = 1.3;
+    const s = active ? 8.5 : 7.5;
+    ctx.fillRect(Math.round(sp.x - s / 2), Math.round(sp.y - s / 2), s, s);
+    ctx.strokeRect(Math.round(sp.x - s / 2) + 0.5, Math.round(sp.y - s / 2) + 0.5, s - 1, s - 1);
+  }
+  ctx.restore();
+}
+
+function drawRotateChrome(ctx, it) {
+  const pts = rotateHandlePoints(it);
+  const b = itemBounds(it);
+  const stalk = pts.find((q) => q.name === 'rotate');
+  const top = screenFromWorld(b.x + b.w / 2, b.y);
+  const spStalk = screenFromWorld(stalk.x, stalk.y);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(201,255,74,0.85)'; ctx.lineWidth = 1.1;
+  ctx.beginPath(); ctx.moveTo(top.x, top.y); ctx.lineTo(spStalk.x, spStalk.y); ctx.stroke();
+  for (const hp of pts) {
+    if (hp.name === 'rotate') continue;
+    const sp = screenFromWorld(hp.x, hp.y);
+    const active = S.hoverHandle === hp.name;
+    ctx.fillStyle = active ? '#c9ff4a' : '#071323';
+    ctx.strokeStyle = active ? '#f3ffd0' : 'rgba(201,255,74,0.95)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(sp.x, sp.y, active ? 5.5 : 4.5, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+  }
+  const active = S.hoverHandle === 'rotate';
+  ctx.fillStyle = active ? '#c9ff4a' : '#071323';
+  ctx.strokeStyle = active ? '#f3ffd0' : 'rgba(201,255,74,0.95)';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.arc(spStalk.x, spStalk.y, active ? 7 : 5.5, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
 function drawSelectionOverlay(ctx, now) {
   const w = S.viewport.w, h = S.viewport.h;
   ctx.save();
@@ -679,25 +842,41 @@ function drawSelectionOverlay(ctx, now) {
       ctx.shadowColor = 'rgba(255,61,154,0.65)'; ctx.shadowBlur = 8;
       ctx.strokeRect(Math.round(p.x - pad) + 0.5, Math.round(p.y - pad) + 0.5, Math.round(bw + pad * 2), Math.round(bh + pad * 2));
       ctx.shadowBlur = 0;
-      if (!S.gesture || S.gesture.type === 'resize') {
-        for (const hp of handlePoints(frame)) {
-          const sp = screenFromWorld(hp.x, hp.y);
-          const active = S.hoverHandle === hp.name;
-          ctx.fillStyle = active ? '#ff3d9a' : '#071323';
-          ctx.strokeStyle = active ? '#ffe0f0' : 'rgba(255,61,154,0.95)';
-          ctx.lineWidth = 1.2;
-          const s = active ? 7.5 : 6.5;
-          ctx.fillRect(Math.round(sp.x - s / 2), Math.round(sp.y - s / 2), s, s);
-          ctx.strokeRect(Math.round(sp.x - s / 2) + 0.5, Math.round(sp.y - s / 2) + 0.5, s - 1, s - 1);
+      const imgTarget = S.imgMode ? singleSelectedImage(S.board.items, S.selection) : null;
+      const gestureOk = !S.gesture || ['resize', 'cropImage', 'rotateImage'].includes(S.gesture.type);
+      if (gestureOk) {
+        if (imgTarget && S.imgMode === 'crop') drawCropChrome(ctx, imgTarget);
+        else if (imgTarget && S.imgMode === 'rotate') drawRotateChrome(ctx, imgTarget);
+        else {
+          for (const hp of handlePoints(frame)) {
+            const sp = screenFromWorld(hp.x, hp.y);
+            const active = S.hoverHandle === hp.name;
+            ctx.fillStyle = active ? '#ff3d9a' : '#071323';
+            ctx.strokeStyle = active ? '#ffe0f0' : 'rgba(255,61,154,0.95)';
+            ctx.lineWidth = 1.2;
+            const s = active ? 7.5 : 6.5;
+            ctx.fillRect(Math.round(sp.x - s / 2), Math.round(sp.y - s / 2), s, s);
+            ctx.strokeRect(Math.round(sp.x - s / 2) + 0.5, Math.round(sp.y - s / 2) + 0.5, s - 1, s - 1);
+          }
         }
-        // size readout while resizing
-        if (S.gesture && S.gesture.type === 'resize') {
-          const lx = p.x + bw / 2, ly = p.y - 14;
+        // readout while resizing / cropping / rotating
+        if (S.gesture && ['resize', 'cropImage', 'rotateImage'].includes(S.gesture.type)) {
+          let txt = `${Math.round(frame.w)} × ${Math.round(frame.h)}`;
+          let fill = '#9df2ff';
+          let up = 14;
+          if (S.gesture.type === 'cropImage') {
+            const g = imgTarget ? imageGeometry(imgTarget) : null;
+            if (g) txt = `CROP ${Math.round(g.sw)} × ${Math.round(g.sh)} px`;
+            fill = '#d9ff9e';
+          } else if (S.gesture.type === 'rotateImage') {
+            txt = `ROT ${Math.round(Number(imgTarget?.rotate) || 0)}°`;
+            fill = '#d9ff9e'; up = 46;
+          }
+          const lx = p.x + bw / 2, ly = p.y - up;
           ctx.font = '600 9px "Cascadia Mono", Consolas, monospace'; ctx.textAlign = 'center';
-          const txt = `${Math.round(frame.w)} × ${Math.round(frame.h)}`;
           const tw = ctx.measureText(txt).width + 14;
           ctx.fillStyle = 'rgba(5,9,17,0.92)'; ctx.fillRect(lx - tw / 2, ly - 10, tw, 16);
-          ctx.fillStyle = '#9df2ff'; ctx.fillText(txt, lx, ly + 2);
+          ctx.fillStyle = fill; ctx.fillText(txt, lx, ly + 2);
         }
       }
     }

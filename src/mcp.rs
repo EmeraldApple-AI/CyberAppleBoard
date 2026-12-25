@@ -16,11 +16,12 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::Ordering;
 
 const PROTOCOL_FALLBACK: &str = "2025-06-18";
-const TOOL_ITEM_FIELDS: &str = "Item fields (all optional except kind for creation): id, kind (text|sticky|shape|image|link|arrow), x, y, w, h (world units; text default 360x64, title 560x56, sticky 280x170, shape 200x86, link 300x100; arrow connected ignores w/h, free arrow uses x,y as start and x2,y2 as end), text (sticky/shape/link title/text body), color (cyan|pink|lime|gold|violet|red|steel), style (body|title|mono for text), shape (rounded|rect|pill|diamond for shape), asset (SHA-256 asset id for image), fit (cover|contain), url (link target), group (group id for multi-element selection/move), from/to (item ids for connected arrows), from_side/to_side (top|right|bottom|left; omit for auto), route (auto|elbow|straight), dashed (bool), tags (string array), x2/y2 (free arrow end), locked (bool). Text with style=title is a board heading; use kind=text + style=title.";
+const TOOL_ITEM_FIELDS: &str = "Item fields (all optional except kind for creation): id, kind (text|sticky|shape|image|link|arrow), x, y, w, h (world units; text default 360x64, title 560x56, sticky 280x170, shape 200x86, link 300x100; arrow connected ignores w/h, free arrow uses x,y as start and x2,y2 as end), text (sticky/shape/link title/text body), color (cyan|pink|lime|gold|violet|red|steel), style (body|title|mono for text), shape (rounded|rect|pill|diamond for shape), asset (SHA-256 asset id for image), fit (cover|contain), crop (x,y,w,h in native asset pixels; image only; empty = whole image), frame (none|classic|polaroid|tape|corner; image only), caption (image only, up to 256 chars), rotate (0..360 degrees, image only), brightness/contrast/saturation (0..200 percent, image only, 100 = identity), hue (-180..180 degrees, image only), vignette (0..100 strength, image only, 0 = off), vignette_radius (0..100 inner radius, image only, 50 default), url (link target), group (group id for multi-element selection/move), from/to (item ids for connected arrows), from_side/to_side (top|right|bottom|left; omit for auto), route (auto|elbow|straight), dashed (bool), tags (string array), x2/y2 (free arrow end), locked (bool). Text with style=title is a board heading; use kind=text + style=title.";
 
-const PATCH_FIELDS: [&str; 23] = [
+const PATCH_FIELDS: [&str; 33] = [
     "kind", "x", "y", "w", "h", "text", "color", "style", "shape", "asset", "fit", "url", "group",
     "from", "to", "from_side", "to_side", "route", "dashed", "tags", "x2", "y2", "locked",
+    "crop", "frame", "caption", "rotate", "brightness", "contrast", "saturation", "hue", "vignette", "vignette_radius",
 ];
 
 pub fn mcp_docs(port: u16) -> String {
@@ -262,7 +263,7 @@ fn tools_spec() -> Value {
         },
         {
             "name": "board_update_item",
-            "description": "Update any subset of fields on an existing item atomically. `patch` may contain kind, x, y, w, h, text, color, style, shape, asset, fit, url, group, from, to, from_side, to_side, route, dashed, tags, x2, y2, locked. Returns the updated item. Coordinates are world units.",
+            "description": "Update any subset of fields on an existing item atomically. `patch` may contain kind, x, y, w, h, text, color, style, shape, asset, fit, crop, frame, caption, rotate, brightness, contrast, saturation, hue, vignette, vignette_radius, url, group, from, to, from_side, to_side, route, dashed, tags, x2, y2, locked. Returns the updated item. Coordinates are world units.",
             "inputSchema": {"type":"object","required":["id","patch"],"properties":{
                 "id":{"type":"string"},
                 "patch":{"type":"object","description":"Partial item JSON; only listed fields are accepted."}

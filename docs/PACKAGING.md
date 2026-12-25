@@ -11,7 +11,6 @@ python scripts/smoke.py                # unpack portable zip into Temp and exerc
 ## What `package.py` does
 
 1. **Board release build** — `cargo build --release --message-format=short` uses the release profile in `Cargo.toml`: `opt-level="s"`, thin LTO, one codegen unit, stripped symbols. `build.rs` embeds `ui/` and `assets/cyberapple.ico`; any UI change triggers a rebuild.
-   **Privacy:** release builds set `RUSTFLAGS` with `--remap-path-prefix` for the cargo registry and the checkout (both slash variants) so the exe carries no user-specific absolute paths. See `build_release_remap.sh` for the exact flags; after building, scan the exe for your username — it must be 0 hits.
 2. **Clean welcome sample** — launches the release binary headless against a throwaway workspace with `--reset-welcome`, saves via `/api/file/save`, verifies the archive (`app`, schema, 11 seed items, 2 issues, zero assets), then copies it to `samples/cyberapple-welcome.cboard`.
 3. **Portable zip** — stages `CyberAppleBoard-<version>-win64/CyberAppleBoard.exe` alongside README, LICENSE, `docs/` and `samples/`; zips them with a top-level folder so extraction is tidy.
 4. **Installer** — copies the same release exe and clean sample into `installer/payload/` (embedded with `include_bytes!` plus README/LICENSE/docs/screenshot), then builds `installer/Cargo.toml` with `CARGO_TARGET_DIR=target/installer-build` and writes `dist/CyberAppleBoard-Setup-<version>-win64.exe`. Its Rust `build.rs` attaches the icon and version resources.
@@ -32,10 +31,10 @@ The portable zip includes the docs, LICENSE and screenshot; the installer instal
 ### CLI summary
 
 ```text
-CyberAppleBoard-Setup-0.1.1-win64.exe                 # interactive install (dialog on finish/error)
-CyberAppleBoard-Setup-0.1.1-win64.exe /S               # silent install
-CyberAppleBoard-Setup-0.1.1-win64.exe /D=C:\Somewhere  # custom folder
-CyberAppleBoard-Setup-0.1.1-win64.exe /uninstall [/S]  # remove using same /D when custom
+CyberAppleBoard-Setup-0.1.2-win64.exe                 # interactive install (dialog on finish/error)
+CyberAppleBoard-Setup-0.1.2-win64.exe /S               # silent install
+CyberAppleBoard-Setup-0.1.2-win64.exe /D=C:\Somewhere  # custom folder
+CyberAppleBoard-Setup-0.1.2-win64.exe /uninstall [/S]  # remove using same /D when custom
 ```
 
 ### How it is verified

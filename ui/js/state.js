@@ -23,6 +23,7 @@ export const S = {
   selection: new Set(),        // selected canvas item ids
   selectedIssue: null,         // selected workflow issue key
   editing: null,               // { id, draft, field, initial }
+  imgMode: null,               // 'crop' | 'rotate' — image edge handles act as crop/rotate while set
   hover: null, hoverHandle: null, hoverLink: false,
   gesture: null,               // pointer drag state machine
   spaceDown: false,
@@ -41,7 +42,6 @@ export const S = {
   statusHint: 'READY',
   statusKind: 'idle',
   titleDirty: false,
-  clipboard: null,
   marquee: null,
   pointerWorld: { x: 0, y: 0 },
   inspectorOpen: true,

@@ -914,6 +914,38 @@ fn validate_item_fields(it: &Item) -> Result<(), String> {
     if !it.caption.is_empty() && it.kind != "image" {
         return Err(format!("item {} caption is only valid on image items", it.id));
     }
+    if !it.rotate.is_finite() || !(0.0..=360.0).contains(&it.rotate) {
+        return Err(format!("item {} rotate must be 0..360 degrees", it.id));
+    }
+    if !it.brightness.is_finite() || !(0.0..=200.0).contains(&it.brightness) {
+        return Err(format!("item {} brightness must be 0..200 percent", it.id));
+    }
+    if !it.contrast.is_finite() || !(0.0..=200.0).contains(&it.contrast) {
+        return Err(format!("item {} contrast must be 0..200 percent", it.id));
+    }
+    if !it.saturation.is_finite() || !(0.0..=200.0).contains(&it.saturation) {
+        return Err(format!("item {} saturation must be 0..200 percent", it.id));
+    }
+    if !it.hue.is_finite() || !(-180.0..=180.0).contains(&it.hue) {
+        return Err(format!("item {} hue must be -180..180 degrees", it.id));
+    }
+    if !it.vignette.is_finite() || !(0.0..=100.0).contains(&it.vignette) {
+        return Err(format!("item {} vignette must be 0..100", it.id));
+    }
+    if !it.vignette_radius.is_finite() || !(0.0..=100.0).contains(&it.vignette_radius) {
+        return Err(format!("item {} vignette_radius must be 0..100", it.id));
+    }
+    if it.kind != "image"
+        && (it.rotate != 0.0
+            || it.brightness != 100.0
+            || it.contrast != 100.0
+            || it.saturation != 100.0
+            || it.hue != 0.0
+            || it.vignette != 0.0
+            || it.vignette_radius != 50.0)
+    {
+        return Err(format!("item {} image transform/effects are only valid on image items", it.id));
+    }
     if !ROUTES.contains(&it.route.as_str()) {
         return Err(format!("item {} route must be auto, elbow or straight", it.id));
     }

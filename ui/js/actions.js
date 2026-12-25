@@ -9,7 +9,9 @@ import {
 
 const DEFAULTS = {
   id: '', kind: 'text', x: 0, y: 0, w: 180, h: 48, text: '', color: 'cyan', style: 'body',
-  shape: 'rounded', asset: '', fit: 'contain', crop: '', frame: '', caption: '', url: '', group: '', from: '', to: '',
+  shape: 'rounded', asset: '', fit: 'contain', crop: '', frame: '', caption: '',
+  rotate: 0, brightness: 100, contrast: 100, saturation: 100, hue: 0, vignette: 0, vignette_radius: 50,
+  url: '', group: '', from: '', to: '',
   from_side: '', to_side: '', route: 'auto', dashed: false, tags: [], x2: null, y2: null, locked: false,
 };
 
@@ -408,13 +410,16 @@ export function layoutCollage(items, origin, metaFor = assetMeta) {
       const meta = metaFor(it.asset);
       if (meta && meta.width > 0 && meta.height > 0) {
         // A crop window defines the tile's drawn ratio; use it so the frame
-        // matches the cropped picture, not the full asset.
+        // matches the cropped picture, not the full asset. Rotation changes
+        // the effective aspect (the rotated bounding box the renderer fits).
         const nums = String(it.crop || '').split(',').map(Number);
-        if (nums.length === 4 && nums.every(Number.isFinite) && nums[2] > 0 && nums[3] > 0) {
-          ratio = nums[2] / nums[3];
-        } else {
-          ratio = meta.width / meta.height;
-        }
+        let sw = meta.width, sh = meta.height;
+        if (nums.length === 4 && nums.every(Number.isFinite) && nums[2] > 0 && nums[3] > 0) { sw = nums[2]; sh = nums[3]; }
+        const deg = (((Number(it.rotate) || 0) % 360) + 360) % 360;
+        const th = (deg * Math.PI) / 180;
+        const cs = Math.abs(Math.cos(th)), sn = Math.abs(Math.sin(th));
+        const rw = sw * cs + sh * sn, rh = sw * sn + sh * cs;
+        if (rw > 0 && rh > 0) ratio = rw / rh;
       }
     }
     if (!ratio) {

@@ -94,8 +94,9 @@ pub struct Item {
     pub asset: String,
     pub fit: String,
     // Image crop rectangle in native asset pixels: "x,y,w,h" (x,y = top-left
-    // corner, w/h = size). Empty means the whole asset. Set via the inspector
-    // CROP dialog; render draws only this window of the source image.
+    // corner, w/h = size). Empty means the whole asset. Trimmed in-canvas with
+    // the Shift+C crop handles or the inspector; render draws only this window
+    // of the source image.
     pub crop: String,
     // Frame design for image items: '' or 'classic' (default, corner brackets),
     // 'none' (frameless), 'polaroid' (white border + bottom caption bar),
@@ -105,6 +106,18 @@ pub struct Item {
     // Optional image caption (drawn below the frame; only meaningful with
     // frame = 'polaroid' or 'tape'). Empty means no caption.
     pub caption: String,
+    // Image transform/effects (image items only; defaults are identity).
+    // rotate: degrees clockwise 0..360. brightness/contrast/saturation are
+    // percentages 0..200 (100 = identity). hue: degrees -180..180 (0 = id).
+    // vignette: strength 0..100 (0 = off). vignette_radius: 0..100 inner
+    // radius (50 default) — larger keeps more of the centre clear.
+    pub rotate: f64,
+    pub brightness: f64,
+    pub contrast: f64,
+    pub saturation: f64,
+    pub hue: f64,
+    pub vignette: f64,
+    pub vignette_radius: f64,
     pub url: String,
     pub group: String,
     pub from: String,
@@ -136,6 +149,13 @@ impl Default for Item {
             crop: String::new(),
             frame: String::new(),
             caption: String::new(),
+            rotate: 0.0,
+            brightness: 100.0,
+            contrast: 100.0,
+            saturation: 100.0,
+            hue: 0.0,
+            vignette: 0.0,
+            vignette_radius: 50.0,
             url: String::new(),
             group: String::new(),
             from: String::new(),

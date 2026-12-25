@@ -1109,3 +1109,11 @@ select.uiIn option { background: #08101c; color: #dcebf7; }
   .palBtn { height: 29px; }
   .inspBlock { padding: 8px 0; }
 }
+
+/* Image edge-handle modes (PowerPoint-style crop / rotate) + effect sliders */
+.btn.active { color: #071323; background: linear-gradient(180deg, var(--lime), #a6e82a); border-color: var(--lime); box-shadow: 0 0 14px rgba(201, 255, 74, .35); font-weight: 700; }
+.fxBlock { display: flex; flex-direction: column; gap: 6px; margin-top: 9px; padding-top: 8px; border-top: 1px dashed rgba(36, 231, 255, .13); }
+.fxRow { display: flex; flex-direction: column; gap: 2px; }
+.fxHead { display: flex; justify-content: space-between; align-items: center; font-family: var(--mono, "Cascadia Mono", Consolas, monospace); font-size: 8px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.fxHead b { color: var(--lime); font-size: 9px; letter-spacing: .04em; }
+input.fxRange { width: 100%; height: 16px; margin: 0; padding: 0; background: transparent; border: 0; accent-color: var(--cyan); cursor: pointer; }

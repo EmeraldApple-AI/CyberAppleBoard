@@ -6,7 +6,7 @@ The engine is one compact Rust binary: an embedded WebView2 desktop window, a lo
 
 ![CyberApple Board desktop window](docs/cyberapple-board.png)
 
-<sub>CyberApple Board 0.1.1 on Windows: the infinite canvas, live inspector and local MCP endpoint.</sub>
+<sub>CyberApple Board 0.1.2 on Windows: the infinite canvas, live inspector and local MCP endpoint.</sub>
 
 ---
 
@@ -16,8 +16,8 @@ Release binaries are generated locally and excluded from Git. Build and package 
 
 | Build | How to run |
 |---|---|
-| **Installer** | Run `python scripts/package.py`, then run `dist/CyberAppleBoard-Setup-0.1.1-win64.exe`. Per-user install into `%LOCALAPPDATA%\Programs\CyberAppleBoard`; no admin prompt. Creates Start Menu + Desktop shortcuts and an Apps & Features uninstall entry. |
-| **Portable** | Run `python scripts/package.py`, extract `dist/CyberAppleBoard-0.1.1-portable-win64.zip` anywhere and run `CyberAppleBoard.exe`. Nothing is installed; boards default to `%USERPROFILE%\Documents\CyberAppleBoard`. |
+| **Installer** | Run `python scripts/package.py`, then run `dist/CyberAppleBoard-Setup-0.1.2-win64.exe`. Per-user install into `%LOCALAPPDATA%\Programs\CyberAppleBoard`; no admin prompt. Creates Start Menu + Desktop shortcuts and an Apps & Features uninstall entry. |
+| **Portable** | Run `python scripts/package.py`, extract `dist/CyberAppleBoard-0.1.2-portable-win64.zip` anywhere and run `CyberAppleBoard.exe`. Nothing is installed; boards default to `%USERPROFILE%\Documents\CyberAppleBoard`. |
 | **Source checkout** | `cargo build --release` → `target/release/cyberapple-board.exe`. Or headless for automation: `cyberapple-board.exe --server --port 47821 --data-dir <dir>`. |
 
 Windows 10/11 ships the WebView2 Runtime; if a GUI launch reports it missing, install the Microsoft Edge WebView2 Evergreen Runtime once. Headless `--server` mode does not need WebView2.
@@ -38,7 +38,9 @@ On first launch the workspace (`Documents\CyberAppleBoard\welcome.cboard`) is se
 - **Auto collage (`Ctrl+E`, or COLLAGE on a multi-selection bar)** — mops 2+ selected images/sticky/shape tiles into a tight, uniform `356×268` grid, grouped as one cluster, images forced to `cover`; one `Ctrl+Z` reverses the whole collage.
 - **Auto flow** — wires left-to-right selected nodes with new elbow connectors (`from_side=right`, `to_side=left`), skipping pairs already connected. Useful for flowchart assembly.
 - **Arrows that understand geometry** — connected arrows choose the nearest side pair (or use explicit sides), hug corners, and redraw live when either endpoint moves or resizes. Free arrows support dashed strokes.
-- **Images** — paste screenshots (`Ctrl+V` with the image on the OS clipboard), drop image files onto the canvas, or use the Image tool. PNG / JPEG / WEBP / GIF / BMP up to 64 MiB each; duplicate bytes dedupe by SHA-256 so the archive stores each image once.
+- **Images** — paste screenshots (`Ctrl+V` with the image on the OS clipboard), drop image files onto the canvas, or use the Image tool. PNG / JPEG / WEBP / GIF / BMP up to 64 MiB each; duplicate bytes dedupe by SHA-256 so the archive stores each image once. Fit is `cover` or `contain`.
+- **In-canvas image editing (PowerPoint-style handles, no popups)** — select one image: `Shift+C` turns its box handles into lime crop handles (drag edges/corners to trim the native image pixels non-destructively; `Shift+C` or `Esc` exits). `Shift+R` turns them into lime rotation grips plus the top stalk knob (`Shift` snaps to 15°; `Shift+R` or `Esc` exits). `Esc`/`V` restores normal cyan resize handles. The same toggles are buttons in the inspector.
+- **Image frames, captions and effects** — inspector controls for frame designs (`classic`, `none`, `polaroid`, `tape`, `corner`), optional caption (≤ 256 chars), brightness / contrast / colour saturation (0–200%), hue shift (−180°..180°), and an editable vignette (strength 0–100 with inner-radius 0–100); crop and rotation are non-destructive and saved inside `.cboard`.
 - **Zoom & navigation** — wheel scroll pans, `Ctrl`+wheel / `+` / `-` zooms about the cursor (8%–320%), `0` resets to 100%, `F` fits the whole board. The HUD minimap shows the world and viewport; click it to recenter. `Space`-drag or the `pan` tool grabs the canvas.
 - **Board context** — rename the board in the top bar; toggle magnet snap and minimap; switch backgrounds (`dots`, `grid`, `circuit`, `plain`); pick grid units (`8,16,24,32,48,64,96,128`).
 - **Multi-board tabs** — up to 16 boards open at once in a strip under the top bar. Click a tab (or `Ctrl+Tab` / `Ctrl+PageDown`, `Ctrl+Shift+Tab` backwards) to switch; each tab keeps its own items, assets, workflow and undo history. `+` / `Ctrl+T` opens a new blank tab, `×` / `Ctrl+W` closes one (dirty tabs ask first), and closing the active tab returns to its neighbor. Untouched blank tabs close without a prompt.
@@ -119,6 +121,8 @@ Default workspace: `%USERPROFILE%\Documents\CyberAppleBoard\` (a running app ope
 | `Space`+drag | Pan canvas |
 | Arrow keys, `Shift`+arrows | Nudge 1 / 16 units |
 | `Alt+←/→`, `Alt+↑/↓` (workflow) | Move issue lane / reorder in lane |
+| `Shift+C` / `Shift+R` (one image selected) | Toggle in-canvas crop handles / rotation handles (again or `Esc` exits) |
+| `Esc` | Close menus, cancel an edit or exit image handles (normal resize handles return) |
 | `F1` | Help panel |
 
 ## Project map
