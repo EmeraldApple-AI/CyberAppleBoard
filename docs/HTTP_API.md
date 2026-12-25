@@ -11,7 +11,7 @@ The MCP endpoint covers the same edits through high-level tools; see [MCP.md](MC
 | `GET /` | Embedded CyberApple Board UI (`text/html`). |
 | `GET /favicon.ico` | Embedded icon (`image/x-icon`). |
 | `GET /ui/{*path}` | Immutable embedded UI assets (CSS/JS), cache-safe. |
-| `GET /api/info` | `{app:"CyberAppleBoard", version:"0.1.0", port, mcp_url, api_url, data_dir, started_ms, last_latency_us}` |
+| `GET /api/info` | `{app:"CyberAppleBoard", version:"0.1.1", port, mcp_url, api_url, data_dir, started_ms, last_latency_us}` |
 | `GET /api/state` | `{type:"state", rev, state:<manifest>, file, dirty, undo, redo, saved_at_ms, saved_bytes, workspace}`. This is the live manifest plus volatile server fields and the open-tab strip. |
 | `GET /api/tabs` | `{workspace}` — ordered tab summaries and active id for the open boards. |
 | `GET /api/blob/{asset-id}` | Original image bytes with stored MIME type, `200`, or `404` for invalid/missing id. `asset-id` must be 64 lowercase hex chars. |

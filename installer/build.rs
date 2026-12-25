@@ -11,11 +11,11 @@ fn main() {
 
     let mut res = winresource::WindowsResource::new();
     res.set_icon(icon.to_str().expect("icon path UTF-8"));
-    res.set("FileDescription", "CyberApple Board Setup 0.1.0 — local whiteboard, workflow and MCP automation");
+    res.set("FileDescription", "CyberApple Board Setup 0.1.1 — local whiteboard, workflow and MCP automation");
     res.set("ProductName", "CyberApple Board");
-    res.set("ProductVersion", "0.1.0");
-    res.set("FileVersion", "0.1.0.0");
-    res.set("OriginalFilename", "CyberAppleBoard-Setup-0.1.0-win64.exe");
+    res.set("ProductVersion", "0.1.1");
+    res.set("FileVersion", "0.1.1.0");
+    res.set("OriginalFilename", "CyberAppleBoard-Setup-0.1.1-win64.exe");
     res.set("LegalCopyright", "Copyright (c) 2026 CyberApple Board contributors");
     res.compile().expect("compile Windows resources (rc.exe from Windows SDK required)");
 
