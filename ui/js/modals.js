@@ -250,18 +250,27 @@ export function openCropImageModal(id) {
       const readout = card.querySelector('#cropReadout');
       const inputs = ['cropX', 'cropY', 'cropW', 'cropH'].map((id) => card.querySelector(`#${id}`));
       let dragging = null;
-      const toNative = (ev) => {
+      // The image is rendered with object-fit: contain into the stage, so the
+      // visible image is a letterboxed rect inside the stage. Both pointer
+      // mapping and the selection overlay must use that same rect.
+      const imageRect = () => {
         const r = stage.getBoundingClientRect();
-        const k = meta.width / Math.max(1, r.width);
-        return { x: Math.max(0, Math.min(meta.width - 1, Math.round((ev.clientX - r.left) * k))), y: Math.max(0, Math.min(meta.height - 1, Math.round((ev.clientY - r.top) * k))) };
+        const k = Math.min(r.width / meta.width, r.height / meta.height);
+        return { left: r.left + (r.width - meta.width * k) / 2, top: r.top + (r.height - meta.height * k) / 2, w: meta.width * k, h: meta.height * k, k };
+      };
+      const toNative = (ev) => {
+        const { left, top, k } = imageRect();
+        return {
+          x: Math.max(0, Math.min(meta.width - 1, Math.round((ev.clientX - left) / k))),
+          y: Math.max(0, Math.min(meta.height - 1, Math.round((ev.clientY - top) / k))),
+        };
       };
       const paint = () => {
         clampSel();
+        const { left, top, k } = imageRect();
         const r = stage.getBoundingClientRect();
-        const k = Math.min(r.width / meta.width, r.height / meta.height);
-        const offX = (r.width - meta.width * k) / 2, offY = (r.height - meta.height * k) / 2;
-        rectEl.style.left = `${offX + sel.x * k}px`;
-        rectEl.style.top = `${offY + sel.y * k}px`;
+        rectEl.style.left = `${left - r.left + sel.x * k}px`;
+        rectEl.style.top = `${top - r.top + sel.y * k}px`;
         rectEl.style.width = `${sel.w * k}px`;
         rectEl.style.height = `${sel.h * k}px`;
         readout.textContent = `${sel.x},${sel.y},${sel.w},${sel.h}`;

@@ -382,6 +382,19 @@ function drawImagePlaceholder(ctx, b, it, now) {
 function drawImage(ctx, it, now) {
   const b = itemBounds(it), col = it.color && it.color !== 'steel' ? it.color : 'steel';
   const rec = ensureAssetImage(it.asset);
+  // Polaroid is drawn *before* the image so its white card sits behind it.
+  // The card extends `pad` on top/sides and `bottomPad` below the image.
+  const polaroid = (it.frame || 'classic') === 'polaroid';
+  const pad = polaroid ? Math.max(4, Math.min(12, b.w * 0.04, b.h * 0.04)) : 0;
+  const bottomPad = polaroid ? pad * 2.4 : 0;
+  if (polaroid) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
+    ctx.fillStyle = '#f4f1ea';
+    cutPath(ctx, b.x - pad, b.y - pad, b.w + pad * 2, b.h + pad + bottomPad, 4);
+    ctx.fill();
+    ctx.restore();
+  }
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 20; ctx.shadowOffsetY = 9;
   cutPath(ctx, b.x, b.y, b.w, b.h, Math.min(13, b.w * 0.065, b.h * 0.065));
@@ -431,20 +444,14 @@ function drawImage(ctx, it, now) {
     ctx.moveTo(b.x + b.w - k + 1, b.y + b.h + 1); ctx.lineTo(b.x + b.w + 3, b.y + b.h + 1); ctx.lineTo(b.x + b.w + 3, b.y + b.h - k);
     ctx.stroke();
   } else if (frame === 'polaroid') {
-    // white card border + caption bar at the bottom
-    ctx.save();
-    ctx.fillStyle = '#f4f1ea';
-    cutPath(ctx, b.x - 6, b.y - 6, b.w + 12, b.h + 12, 4);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(12,16,24,0.25)'; ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.restore();
+    // White card is drawn before the image (above). Only the caption lives
+    // in the bottom bar, inside the card.
     if (it.caption) {
       ctx.save();
       ctx.font = '12px "Cascadia Mono", Consolas, monospace';
       ctx.fillStyle = 'rgba(12,16,24,0.85)';
       ctx.textAlign = 'center';
-      ctx.fillText(it.caption.slice(0, 64), b.x + b.w / 2, b.y + b.h + 12);
+      ctx.fillText(it.caption.slice(0, 64), b.x + b.w / 2, b.y + b.h + pad + bottomPad * 0.55);
       ctx.restore();
     }
   } else if (frame === 'tape') {
