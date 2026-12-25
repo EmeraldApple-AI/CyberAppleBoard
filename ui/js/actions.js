@@ -505,8 +505,36 @@ export function copySelection() {
   hooks.toast?.('ok', 'COPIED', `${payload.length} item${payload.length === 1 ? '' : 's'} to board clipboard`);
 }
 
+/**
+ * Before pasting, re-register every image asset the clipboard references that
+ * isn't in the *current* board's manifest. Assets are content-addressed, so
+ * re-uploading the bytes restores the id without duplicating the blob.
+ * Without this, pasting an image into a different tab/board (or after the
+ * source item was deleted) failed with "unknown asset".
+ */
+async function ensureClipboardAssets() {
+  if (!S.board || !S.clipboard) return;
+  const need = [...new Set(S.clipboard.filter((i) => i.kind === 'image' && i.asset).map((i) => i.asset))];
+  if (!need.length) return;
+  const missing = need.filter((id) => !S.board.assets.some((a) => a.id === id));
+  if (!missing.length) return;
+  for (const id of missing) {
+    try {
+      const res = await fetch(`/api/blob/${encodeURIComponent(id)}`);
+      if (!res.ok) throw new Error(`blob ${id.slice(0, 8)}… unavailable`);
+      const buf = await res.arrayBuffer();
+      const meta = assetMeta(id);
+      const resp = await uploadAsset(new Uint8Array(buf), meta?.name || 'pasted-image.png');
+      applyAssetResponse(resp);
+    } catch (err) {
+      toastError('PASTE', `image ${id.slice(0, 8)}… could not be restored: ${err.message}`);
+    }
+  }
+}
+
 export async function pasteBoardClipboard(point) {
   if (!S.clipboard || !S.clipboard.length) return;
+  await ensureClipboardAssets();
   const src = S.clipboard;
   const bounds = unionBounds(src.filter((i) => !isArrow(i))) || { x: 0, y: 0, cx: 0, cy: 0 };
   const anchor = point || { ...S.pointerWorld };
