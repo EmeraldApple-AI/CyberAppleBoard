@@ -97,6 +97,14 @@ pub struct Item {
     // corner, w/h = size). Empty means the whole asset. Set via the inspector
     // CROP dialog; render draws only this window of the source image.
     pub crop: String,
+    // Frame design for image items: '' or 'classic' (default, corner brackets),
+    // 'none' (frameless), 'polaroid' (white border + bottom caption bar),
+    // 'tape' (accent bar top/bottom), 'corner' (accent corner ticks).
+    // Non-image items must leave this empty.
+    pub frame: String,
+    // Optional image caption (drawn below the frame; only meaningful with
+    // frame = 'polaroid' or 'tape'). Empty means no caption.
+    pub caption: String,
     pub url: String,
     pub group: String,
     pub from: String,
@@ -126,6 +134,8 @@ impl Default for Item {
             asset: String::new(),
             fit: default_fit(),
             crop: String::new(),
+            frame: String::new(),
+            caption: String::new(),
             url: String::new(),
             group: String::new(),
             from: String::new(),

@@ -8,7 +8,7 @@ import {
 
 const DEFAULTS = {
   id: '', kind: 'text', x: 0, y: 0, w: 180, h: 48, text: '', color: 'cyan', style: 'body',
-  shape: 'rounded', asset: '', fit: 'contain', crop: '', url: '', group: '', from: '', to: '',
+  shape: 'rounded', asset: '', fit: 'contain', crop: '', frame: '', caption: '', url: '', group: '', from: '', to: '',
   from_side: '', to_side: '', route: 'auto', dashed: false, tags: [], x2: null, y2: null, locked: false,
 };
 
