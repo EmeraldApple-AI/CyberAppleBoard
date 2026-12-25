@@ -740,7 +740,8 @@ function wireStaticUi() {
       }
       return;
     }
-    if (S.clipboard && S.clipboard.length) return; // board clipboard handled in keydown
+    // OS text must win over the board clipboard — otherwise a stale
+    // S.clipboard from an earlier copy swallowed every external paste.
     const txt = (cd.getData('text/plain') || '').slice(0, 100000);
     if (txt && txt.trim()) {
       ev.preventDefault();
@@ -750,7 +751,9 @@ function wireStaticUi() {
         S.selection = new Set([item.id]); renderSelectionBar(); renderInspector(); scheduleRender();
         toast('ok', 'TEXT PASTED', `${txt.length} characters placed from clipboard`);
       }
+      return;
     }
+    // Empty OS clipboard: fall through to the board clipboard (Ctrl+V keydown).
   });
 
   // File drag & drop onto canvas -> embed images

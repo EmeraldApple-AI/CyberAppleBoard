@@ -674,7 +674,17 @@ export function attachGlobalKeys() {
       if (lk === '1') { ev.preventDefault(); hooks.command?.('modeCanvas'); return; }
       if (lk === '2') { ev.preventDefault(); hooks.command?.('modeWorkflow'); return; }
       if (lk === 'c') { copySelection(); return; }
-      if (lk === 'v') { if (S.clipboard) { ev.preventDefault(); pasteBoardClipboard(); } return; }
+      if (lk === 'v') {
+        // Let the native paste event run — it handles OS images/text first.
+        // Only paste the board clipboard when the OS clipboard has no
+        // image/text to offer (see the window paste listener in app.js).
+        if (!S.clipboard) return;
+        if (!navigator.clipboard?.readText) { ev.preventDefault(); pasteBoardClipboard(); return; }
+        navigator.clipboard.readText().then((txt) => {
+          if (!txt) { ev.preventDefault(); pasteBoardClipboard(); }
+        }).catch(() => { ev.preventDefault(); pasteBoardClipboard(); });
+        return;
+      }
       return;
     }
     if (key === 'F1') { ev.preventDefault(); hooks.command?.('help'); return; }
