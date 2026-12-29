@@ -7,3 +7,4 @@ pub mod model;
 pub mod server;
 pub mod store;
 pub mod ui_assets;
+pub mod workspace;

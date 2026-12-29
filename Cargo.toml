@@ -1,6 +1,6 @@
 [package]
 name = "cyberapple-board"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2021"
 description = "CyberApple Board — low-latency local whiteboard + workflow engine with embedded MCP automation"
 authors = ["CyberApple Board contributors"]

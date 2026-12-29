@@ -6,7 +6,7 @@ The engine is one compact Rust binary: an embedded WebView2 desktop window, a lo
 
 ![CyberApple Board desktop window](docs/cyberapple-board.png)
 
-<sub>CyberApple Board 0.1.2 on Windows: the infinite canvas, live inspector and local MCP endpoint.</sub>
+<sub>CyberApple Board 0.1.3 on Windows: the infinite canvas, live inspector and local MCP endpoint.</sub>
 
 ---
 
@@ -16,13 +16,13 @@ Release binaries are generated locally and excluded from Git. Build and package 
 
 | Build | How to run |
 |---|---|
-| **Installer** | Run `python scripts/package.py`, then run `dist/CyberAppleBoard-Setup-0.1.2-win64.exe`. Per-user install into `%LOCALAPPDATA%\Programs\CyberAppleBoard`; no admin prompt. Creates Start Menu + Desktop shortcuts and an Apps & Features uninstall entry. |
-| **Portable** | Run `python scripts/package.py`, extract `dist/CyberAppleBoard-0.1.2-portable-win64.zip` anywhere and run `CyberAppleBoard.exe`. Nothing is installed; boards default to `%USERPROFILE%\Documents\CyberAppleBoard`. |
+| **Installer** | Run `python scripts/package.py`, then run `dist/CyberAppleBoard-Setup-0.1.3-win64.exe`. Per-user install into `%LOCALAPPDATA%\Programs\CyberAppleBoard`; no admin prompt. Creates Start Menu + Desktop shortcuts and an Apps & Features uninstall entry. |
+| **Portable** | Run `python scripts/package.py`, extract `dist/CyberAppleBoard-0.1.3-portable-win64.zip` anywhere and run `CyberAppleBoard.exe`. Nothing is installed; boards default to `%USERPROFILE%\Documents\CyberAppleBoard` and fall back to `%LOCALAPPDATA%\CyberAppleBoard\Workspace` when that folder is unavailable. |
 | **Source checkout** | `cargo build --release` → `target/release/cyberapple-board.exe`. Or headless for automation: `cyberapple-board.exe --server --port 47821 --data-dir <dir>`. |
 
 Windows 10/11 ships the WebView2 Runtime; if a GUI launch reports it missing, install the Microsoft Edge WebView2 Evergreen Runtime once. Headless `--server` mode does not need WebView2.
 
-On first launch the workspace (`Documents\CyberAppleBoard\welcome.cboard`) is seeded with a compact operator board and two workflow issues. No telemetry leaves the machine; the status bar shows real local round-trip latency.
+On first launch the workspace (`Documents\CyberAppleBoard\welcome.cboard`) is seeded with a compact operator board and two workflow issues. If that folder cannot be created or written (missing/redirected `Documents`, denied by security software, portable copy on a locked-down PC), the app automatically relocates the workspace under `%LOCALAPPDATA%\CyberAppleBoard\Workspace` and keeps going — no startup failure. No telemetry leaves the machine; the status bar shows real local round-trip latency.
 
 ---
 
@@ -102,7 +102,7 @@ FILE.cboard        Open this board (created when a path is supplied)
 --help, --version
 ```
 
-Default workspace: `%USERPROFILE%\Documents\CyberAppleBoard\` (a running app opens `welcome.cboard` there unless another file is passed). A supplied `FILE.cboard` need not exist yet: it is created when the app opens. Relative paths resolve against the process working directory; use an absolute path to choose a specific folder.
+Default workspace: `%USERPROFILE%\Documents\CyberAppleBoard\` (a running app opens `welcome.cboard` there unless another file is passed). If that default cannot be created or written, the app falls back in order to `%LOCALAPPDATA%\CyberAppleBoard\Workspace\`, `%APPDATA%\CyberAppleBoard\Workspace\`, `%USERPROFILE%\CyberAppleBoard\`, then `%TEMP%\CyberAppleBoard\Workspace\`, and reports the relocated path on stderr. Opening or exporting a board never depends on the missing folder existing. An explicit `--data-dir` is honored strictly and never relocated. A supplied `FILE.cboard` need not exist yet: it is created when the app opens. Relative paths resolve against the process working directory; use an absolute path to choose a specific folder.
 
 ## Keyboard map
 

@@ -1,5 +1,5 @@
 param(
-    [string]$Setup = (Join-Path (Split-Path $PSScriptRoot -Parent) 'dist\CyberAppleBoard-Setup-0.1.2-win64.exe')
+    [string]$Setup = (Join-Path (Split-Path $PSScriptRoot -Parent) 'dist\CyberAppleBoard-Setup-0.1.3-win64.exe')
 )
 $ErrorActionPreference = 'Stop'
 if (!(Test-Path -LiteralPath $Setup)) { throw "setup exe not found: $Setup" }
@@ -23,7 +23,7 @@ try {
     }
     $props = Get-ItemProperty -Path $regKey
     if ($props.DisplayName -ne 'CyberApple Board') { throw "bad DisplayName: $($props.DisplayName)" }
-    if ($props.DisplayVersion -ne '0.1.2') { throw "bad DisplayVersion: $($props.DisplayVersion)" }
+    if ($props.DisplayVersion -ne '0.1.3') { throw "bad DisplayVersion: $($props.DisplayVersion)" }
     if ($props.InstallLocation -ne $dir) { throw "bad InstallLocation: $($props.InstallLocation)" }
     if ($props.QuietUninstallString -notmatch 'Uninstall\.exe') { throw "bad QuietUninstallString" }
     # A GUI-subsystem executable must be waited on explicitly; PowerShell's & operator does not
@@ -31,7 +31,7 @@ try {
     $vp = Start-Process -FilePath (Join-Path $dir 'CyberAppleBoard.exe') -ArgumentList '--version' -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput $verFile
     if ($vp.ExitCode -ne 0) { throw "installed --version exit code $($vp.ExitCode)" }
     $ver = (Get-Content -LiteralPath $verFile -Raw).Trim()
-    if ($ver -ne 'CyberAppleBoard 0.1.2') { throw "bad --version output: [$ver]" }
+    if ($ver -ne 'CyberAppleBoard 0.1.3') { throw "bad --version output: [$ver]" }
 
     $u = Start-Process -FilePath (Join-Path $dir 'Uninstall.exe') -ArgumentList '/uninstall', '/S' -Wait -PassThru
     if ($u.ExitCode -ne 0) { throw "uninstaller exit code $($u.ExitCode)" }

@@ -2,6 +2,7 @@ use crate::archive;
 use crate::model::*;
 use crate::store::*;
 use crate::ui_assets::UiAssets;
+use crate::workspace;
 use raw_window_handle::{
     DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, RawDisplayHandle,
     RawWindowHandle, WindowHandle, WindowsDisplayHandle, Win32WindowHandle,
@@ -310,13 +311,27 @@ fn sanitize_filename(title: &str) -> String {
     if clean.is_empty() { "board".into() } else { clean.to_string() }
 }
 
-fn dialog_directory(shared: &Shared) -> PathBuf {
+fn dialog_directory(shared: &Shared) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
     if let Ok(s) = shared.store.lock() {
-        if let Some(p) = s.path.as_ref().and_then(|p| p.parent()).filter(|p| p.exists()) {
-            return p.to_path_buf();
+        if let Some(parent) = s.path.as_ref().and_then(|p| p.parent()) {
+            candidates.push(parent.to_path_buf());
         }
     }
-    shared.data_dir.clone()
+    candidates.push(shared.data_dir.clone());
+    let home = std::env::var_os("USERPROFILE")
+        .filter(|v| !v.is_empty())
+        .or_else(|| std::env::var_os("HOME").filter(|v| !v.is_empty()))
+        .map(PathBuf::from);
+    if let Some(home) = home.as_ref() {
+        candidates.push(home.join("Documents"));
+        candidates.push(home.clone());
+    }
+    candidates.push(std::env::temp_dir());
+    if let Ok(cwd) = std::env::current_dir() {
+        candidates.push(cwd);
+    }
+    workspace::first_existing_dir(&candidates)
 }
 
 /// Minimal owner-handle wrapper so native dialogs are modal to the app window and appear in
@@ -342,24 +357,28 @@ fn dialog_parent_hwnd(shared: &Shared) -> isize {
     shared.parent_hwnd.load(Ordering::Relaxed)
 }
 
-fn pick_open_dialog(start_dir: PathBuf, parent_hwnd: isize) -> Option<PathBuf> {
+fn pick_open_dialog(start_dir: Option<PathBuf>, parent_hwnd: isize) -> Option<PathBuf> {
     let mut dialog = rfd::FileDialog::new()
         .set_title("OPEN BOARD // .cboard archive")
-        .add_filter("CyberApple Board", &["cboard", "zip"])
-        .set_directory(&start_dir);
+        .add_filter("CyberApple Board", &["cboard", "zip"]);
+    if let Some(dir) = start_dir.filter(|p| p.is_dir()) {
+        dialog = dialog.set_directory(dir);
+    }
     if parent_hwnd != 0 {
         dialog = dialog.set_parent(&ParentWindow(parent_hwnd));
     }
     dialog.pick_file()
 }
 
-fn pick_save_dialog(start_dir: PathBuf, title: &str, parent_hwnd: isize) -> Option<PathBuf> {
+fn pick_save_dialog(start_dir: Option<PathBuf>, title: &str, parent_hwnd: isize) -> Option<PathBuf> {
     let file_name = format!("{}.cboard", sanitize_filename(title));
     let mut dialog = rfd::FileDialog::new()
         .set_title("EXPORT BOARD // .cboard archive")
         .add_filter("CyberApple Board", &["cboard"])
-        .set_directory(&start_dir)
         .set_file_name(&file_name);
+    if let Some(dir) = start_dir.filter(|p| p.is_dir()) {
+        dialog = dialog.set_directory(dir);
+    }
     if parent_hwnd != 0 {
         dialog = dialog.set_parent(&ParentWindow(parent_hwnd));
     }

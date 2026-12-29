@@ -2,6 +2,7 @@
 use cyberapple_board::model::{clean_single_line, now_ms, BoardState, APP_NAME};
 use cyberapple_board::server::{self, flush_on_exit_blocking, AppState};
 use cyberapple_board::store::Store;
+use cyberapple_board::workspace;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Duration;
@@ -40,6 +41,9 @@ GUI OPTIONS:
   --version              Print version
 
 Default workspace: %USERPROFILE%\\Documents\\CyberAppleBoard
+  Fallback (if unavailable): %LOCALAPPDATA%\\CyberAppleBoard\\Workspace,
+  then %APPDATA%\\CyberAppleBoard\\Workspace, %USERPROFILE%\\CyberAppleBoard,
+  and %TEMP%\\CyberAppleBoard\\Workspace. Explicit --data-dir is never relocated.
 MCP endpoint while running: http://127.0.0.1:<port>/mcp  (Streamable HTTP, JSON-RPC 2.0)
 ";
 
@@ -81,27 +85,6 @@ fn parse_cli() -> Result<Cli, String> {
         }
     }
     Ok(cli)
-}
-
-fn home_dir() -> PathBuf {
-    std::env::var_os("USERPROFILE")
-        .or_else(|| std::env::var_os("HOME"))
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."))
-}
-
-fn resolve_data_dir(cli: &Cli) -> PathBuf {
-    match cli.data_dir.as_deref() {
-        Some(raw) => {
-            let p = PathBuf::from(raw.trim());
-            if p.is_absolute() {
-                p
-            } else {
-                std::env::current_dir().map(|d| d.join(&p)).unwrap_or(p)
-            }
-        }
-        None => home_dir().join("Documents").join("CyberAppleBoard"),
-    }
 }
 
 fn pick_free_port() -> u16 {
@@ -274,11 +257,18 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let data_dir = resolve_data_dir(&cli);
-    if let Err(e) = std::fs::create_dir_all(&data_dir) {
-        show_fatal("CyberApple Board", &format!("cannot create workspace {}: {e}", data_dir.display()));
-        std::process::exit(1);
-    }
+    let data_dir = match workspace::resolve_workspace(cli.data_dir.as_deref()) {
+        Ok(w) => {
+            if let Some(note) = w.fallback_note.as_deref() {
+                eprintln!("cyberapple-board: workspace fallback: {note}");
+            }
+            w.path
+        }
+        Err(e) => {
+            show_fatal("CyberApple Board", &e);
+            std::process::exit(1);
+        }
+    };
     let store = match load_initial_store(&cli, &data_dir) {
         Ok(s) => s,
         Err(e) => {
